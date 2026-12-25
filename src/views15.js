@@ -46,21 +46,20 @@ function render(){
   $('backup').hidden=!local
   $('bookToggle').hidden=!demoEnabled
   $('hint').textContent=local?'离线记账，请定期备份。':'示例刷新复原，保存请用本机账本。'
-  $('footnote').textContent=local?'仅保存在本机。卸载或换机前请导出完整备份。':'示例数据刷新后重置。需保存请切换到本机账本，请勿上传真实回单。'
+  $('footnote').textContent=local?'清除数据或换机前请导出备份。':'示例数据刷新后重置。需保存请切换到本机账本，请勿上传真实回单。'
   $('bookBar').hidden=!demoEnabled
   const b=balances(date),sum=b.reduce((v,n)=>v+n,0),owe=b.reduce((v,n)=>v-Math.min(n,0),0)
-  const pending=data.filter(r=>r.d<=date&&missing(r)&&(home||r.b===account||r.t===1&&r.a===account)).length
+  const pending=remindEvidence&&data.filter(r=>r.d<=date&&missing(r)&&(home||r.b===account||r.t===1&&r.a===account)).length
   const wave=Array.from({length:26},(_,i)=>'<path d="M0 '+(235+i*2)+' C220 '+(240-i*10)+' 360 '+(50+i*8)+' 690 '+(i*4-60)+'"/>').join('')
   const topLine='<button class="showeye" aria-label="'+(masked?'显示数字':'隐藏数字')+'" onclick="masked=!masked;render()">'+icon(masked?'blind':'eye')+'</button>'
   const asof='<label class="asof"><span>截至 '+esc(date.replaceAll('-','.'))+'</span>'+icon('next')+'<input type="date" aria-label="截止日期" min="2000-01-01" max="'+currentDay()+'" value="'+date+'" onclick="try{this.showPicker()}catch{}"></label>'
-  const pendingBtn='<button class="task" onclick="due()"><span class="row">'+icon('file')+(pending?'待补凭证 <strong>'+pending+'</strong> 笔':'暂无待补凭证')+'</span><span class="row">'+(pending?'去补充':'查看')+icon('next')+'</span></button>'
   const back='<div class="bar backrow">'+btn('返回总览','showAccount(-1)','compact')+'<div class="sub">'+(local?'本机账本':'示例账本')+' · 本卡明细</div></div>'
   const bg='<svg aria-hidden="true" class="waves" viewBox="0 0 680 210" preserveAspectRatio="none" fill="none" stroke="#e7c17b" stroke-opacity=".28" stroke-width=".8">'+wave+'</svg>'
   const heading=home?'全账净结存':displayName(account)
   const value=grams(home?sum:b[account])
   const detailLine=home?'<div class="row wrap breakdown"><small>存料 '+grams(sum+owe)+' 克</small><span class="rule"></span><small>欠料 '+grams(owe)+' 克</small></div>':'<small>本卡结存 · '+(b[account]<0?'我方欠料':b[account]===0?'结清':'存料')+'</small>'
   const stamp='<div class="bar mainlabel"><span class="row"><span>'+heading+'</span>'+topLine+'</span>'+asof+'</div>'
-  $('top').innerHTML=(home?'':back)+'<section class="hero">'+bg+'<div class="grow">'+stamp+'<div class="big '+(value.length>12?'huge':value.length>9?'long':'')+'">'+value+'<i>克</i></div>'+detailLine+'</div>'+(home&&pending?pendingBtn:'')+'</section>'+actionPanel(pending)+(home?'<div id="cardGroup"></div>':'')
+  $('top').innerHTML=(home?'':back)+'<section class="hero">'+bg+'<div class="grow">'+stamp+'<div class="big '+(value.length>12?'huge':value.length>9?'long':'')+'">'+value+'<i>克</i></div>'+detailLine+'</div>'+valuation(home?sum+owe:b[account])+'</section>'+actionPanel(pending)+(home?'<div id="cardGroup"></div>':'')
   const cutoff=$('top').querySelector('.asof input')
   cutoff.onchange=()=>{
     if(cutoff.value&&cutoff.validity.valid){date=cutoff.value;render()}
@@ -68,6 +67,7 @@ function render(){
   }
   mountDateFields($('top'))
   if(home)drawCards(b)
+  $('pendingTask').innerHTML=home&&pending?btn('待补凭证 '+pending+' 笔 ›','due()','plain compact task-link'):''
   list()
 }
 function actionPanel(pending){
@@ -81,7 +81,7 @@ function actionPanel(pending){
   if(home)return bar
   if(!activeVendor(account))return '<div class="notice">已停用 · 结存仍计入全账'+btn('恢复供应商','restoreVendor(account)','action')+'</div>'+btn('查看对账单','statement()','action')
   const labels=directory.links[account].map(i=>'<span class="tag">'+esc(directory.labels[i])+'</span>').join('')
-  return bar+'<div class="bar wrap tagline"><div class="row wrap grow">'+labels+btn(icon('label')+' 编辑供应商','editLabels(account)','compact edit-vendor')+'</div>'+(pending?btn('待补凭证 '+pending+' 笔','due()','compact pending'):'')+'</div>'
+  return bar+btn('本卡对账','statement()','action')+'<div class="bar wrap tagline"><div class="row wrap grow">'+labels+btn(icon('label')+' 编辑供应商','editLabels(account)','compact edit-vendor')+'</div>'+(pending?btn('待补凭证 '+pending+' 笔','due()','compact pending'):'')+'</div>'
 }
 function extraActions(){
   if(!canPost())return
@@ -95,7 +95,7 @@ function extraActions(){
     btn('直送采购 · 卖方未挂账','create(5)','action')+'<p class="note">仅当卖方没有记存料、由本家直接收料时使用直送采购。</p>')
 }
 function statement(){
-  const start=data.map(r=>r.d).filter(d=>d<=date).sort()[0]||date
+  const start=data.filter(r=>diff(r,account)).map(r=>r.d).filter(d=>d<=date).sort()[0]||date
   pop('本卡对账','<h3>'+displayName(account)+'</h3><div class="grid block">'+field('since','起始日','date','value="'+start+'"')+field('until','截止日','date','value="'+date+'"')+'</div><div id="results"></div>',btn('返回本卡','dlg.close()','primary grow'))
   function summary(){
     const lo=val('since'),hi=val('until')
@@ -104,11 +104,28 @@ function statement(){
     const rows=ordered(hi).filter(r=>!r.voided&&diff(r,account))
     for(const r of rows)if(r.d<lo)v+=diff(r,account)
     const initial=v
+    const lines=[acc[account]+' · '+lo+' 至 '+hi,'期初 '+g(initial)+' 克']
     const cells=rows.filter(r=>r.d>=lo).map(r=>{
       const w=diff(r,account);v+=w;if(w<0)dec-=w;else inc+=w
-      return '<div class="block"><div class="bar">'+rowTitle(r)+'<b>'+signed(w)+' 克</b></div><small>'+r.d+' · 结存 '+grams(v)+' 克</small></div>'
+      lines.push(r.d+' '+(r.t===1?(w>0?'转入':'转出'):kinds[r.t])+' '+signed(w)+' 克 · 结存 '+g(v)+' 克')
+      return '<button class="statement-line" onclick="detail('+r.i+')"><span class="bar">'+rowTitle(r)+'<b>'+signed(w)+' 克</b></span><small>'+r.d+' · '+esc(r.id)+' · 结存 '+grams(v)+' 克</small>'+purchaseInfo(r)+'</button>'
     }).join('')
-    $('results').innerHTML='<div class="summary">'+kv('期初',grams(initial)+' 克')+kv('本期增加',grams(inc)+' 克')+kv('本期减少',grams(dec)+' 克')+kv('期末',grams(v)+' 克')+'</div>'+cells
+    lines.push('本期增加 '+g(inc)+' 克，减少 '+g(dec)+' 克','期末 '+g(v)+' 克')
+    const check=masked?'':'<div class="block">'+field('reported','对方报的期末克重（我方欠料填负数）','text','placeholder="选填，最多 3 位小数"')+'<div id="difference" role="status"></div><details class="note"><summary>预览并复制克重对账单</summary><textarea id="statementText" readonly rows="6"></textarea>'+btn('复制对账单','','action')+'</details></div>'
+    $('results').innerHTML='<div class="summary">'+kv('期初',grams(initial)+' 克')+kv('本期增加',grams(inc)+' 克')+kv('本期减少',grams(dec)+' 克')+kv('期末',grams(v)+' 克')+'</div>'+check+cells
+    if(masked)return
+    const sheet=$('statementText')
+    sheet.value=lines.join('\n')
+    sheet.nextElementSibling.onclick=async e=>{
+      const button=e.currentTarget
+      try{await navigator.clipboard.writeText(sheet.value);button.textContent='已复制'}
+      catch{sheet.focus();sheet.select();button.textContent='已选中，请手动复制'}
+    }
+    $('reported').oninput=()=>{
+      const text=val('reported'),amount=Number(text),gap=v-Math.round(amount*1000)
+      $('difference').textContent=!text?'':!/^-?\d+(?:\.\d{1,3})?$/.test(text)||!Number.isSafeInteger(gap)?'请核对克重':
+        gap===0?'双方一致':'本账比对方'+(gap>0?'多 ':'少 ')+g(Math.abs(gap))+' 克'
+    }
   }
   $('since').onchange=$('until').onchange=summary;summary()
 }
@@ -131,7 +148,7 @@ function list(){
     if(!home&&r.b!==account&&!(r.t===1&&r.a===account))continue
     if(!home)running+=diff(r,account)
     if(filter!=='全部'&&!(filter==='待补凭证'?missing(r):filter==='已作废'?r.voided:kinds[r.t]===filter&&!r.voided))continue
-    if(![r.id,acc[r.a],acc[r.b],r.note,r.t===4?'消费 兑换':kinds[r.t]].join(' ').toLowerCase().includes(term))continue
+    if(![r.id,acc[r.a],acc[r.b],r.material,r.note,r.t===4?'消费 兑换':kinds[r.t]].join(' ').toLowerCase().includes(term))continue
     arr.push([r,running])
   }
   $('count').textContent=arr.length+' 笔'
@@ -144,9 +161,9 @@ function list(){
     const w=home?(r.t===1?0:r.t>=3?-r.w:r.w):diff(r,account)
     const kind=r.t===1&&!home?(r.b===account?'转入':'转出'):kinds[r.t]
     const value=r.voided||!w?grams(r.w):signed(w)
-    return '<button class="entry '+(r.voided?'bad':'')+'" onclick="detail('+r.i+')"><span>'+r.d+'<small class="mobile"> · '+kind+'</small></span><span><b>'+rowTitle(r)+'</b><small>'+r.id+'</small></span><span class="num '+(w>0?'positive':w<0?'neg':'gray')+'">'+value+(!home&&!r.voided?'<small class="after">结存 '+grams(after)+'</small>':'')+'</span><span class="center desktop"><span class="tag">'+kind+'</span></span><span class="right">'+mark(r)+'</span><span class="desktop gray">'+icon('next')+'</span></button>'
+    return '<button class="entry '+(r.voided?'bad':'')+'" onclick="detail('+r.i+')"><span>'+r.d+'<small class="mobile"> · '+kind+'</small></span><span><b>'+rowTitle(r)+'</b>'+purchaseInfo(r)+'<small>'+r.id+'</small></span><span class="num '+(w>0?'positive':w<0?'neg':'gray')+'">'+value+(!home&&!r.voided?'<small class="after">结存 '+grams(after)+'</small>':'')+'</span><span class="center desktop"><span class="tag">'+kind+'</span></span><span class="right">'+mark(r)+'</span><span class="desktop gray">'+icon('next')+'</span></button>'
   }).join('')+(!arr.length?'<div class="none">'+(filter==='待补凭证'&&!term?'当前范围没有待补凭证':'当前范围没有匹配的流水')+'<br>'+btn('清除流水筛选','allRows()','plain')+'</div>':'')
 }
 function guide(){
-  pop('使用说明','<div class="summary"><b style="font-size:18px">每家供应商各有一份结存</b><p>卡片里的采购、转存、兑换都记在同一份流水里。</p></div><div class="block"><h3>管理供应商</h3>老板可在供应商卡片中点「编辑供应商」改名、改标签或删除。已有期初或流水的供应商可停用，仍计入全账。点首页「已停用」可恢复。<br>在总览点「筛选」，可同时勾选几个标签。卡片上方单列筛选小计，全账净结存和全账流水不受影响。进卡后点「编辑供应商」新建或勾选，标签不会限制转存。</div><div class="block"><h3>买料后再转存</h3>首页点「记采购」，选供应商，填克重和单价，总金额自动算好。保存后点「转存这笔黄金」，选要转到哪家，克重可改。也可从首页点「记转存」。两家共用一个单号。只在卖方从未挂账时，才在收料卡的「更多」里用直送采购。</div><div class="block"><h3>凭证跟着原单走</h3>在采购单下添加打款记录和对应的回单。转存时从任意一方补业务图片即可，不重复记存入。仅登记流水，不实际付款或调料。</div><div class="notice">示例数据刷新复原。要保留自己的记录，请选「本机账本」。仅保存在本机 SQLite 中。卸载或换机前请先在账本管理中备份。标签和回单不会自动同步给别人。</div>',btn('知道了','dlg.close()','primary grow'))
+  pop('使用说明','<div class="summary"><b style="font-size:18px">每家供应商各有一份结存</b><p>卡片里的采购、转存、兑换都记在同一份流水里。</p></div><div class="block"><h3>管理供应商</h3>老板可在供应商卡片中点「编辑供应商」改名、改标签或删除。已有期初或流水的供应商可停用，仍计入全账。点首页「已停用」可恢复。<br>在总览点「筛选」，可同时勾选几个标签。卡片上方单列筛选小计，全账净结存和全账流水不受影响。进卡后点「编辑供应商」新建或勾选，标签不会限制转存。</div><div class="block"><h3>买料后再转存</h3>首页点「记采购」，选供应商，填克重和单价，总金额自动算好。保存后点「转存这笔黄金」，选要转到哪家，克重可改。也可从首页点「记转存」。两家共用一个单号。只在卖方从未挂账时，才在收料卡的「更多」里用直送采购。</div><div class="block"><h3>凭证跟着原单走</h3>在采购单下添加打款记录和对应的回单。转存时从任意一方补业务图片即可，不重复记存入。仅登记流水，不实际付款或调料。</div><div class="notice">示例数据刷新复原。要保留自己的记录，请选「本机账本」。仅保存在本机中。卸载或换机前请先在账本管理中备份。标签和回单不会自动同步给别人。</div>',btn('知道了','dlg.close()','primary grow'))
 }

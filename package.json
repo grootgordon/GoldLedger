@@ -1,15 +1,17 @@
 {
  "name": "gold-ledger",
- "version": "0.2.3",
+ "version": "0.3.0",
  "private": true,
  "license": "AGPL-3.0-only",
- "description": "黄金账户 · 单机离线版",
+ "description": "黄金账户 · 金料账本与可选云备份",
  "scripts": {
   "build": "node scripts/build.mjs",
   "test": "node --test tests/*.test.cjs",
   "sync": "npm run build && cap sync",
   "android": "npm run sync && cap open android",
-  "ios": "npm run sync && cap open ios"
+  "ios": "npm run sync && cap open ios",
+  "privacy": "node scripts/privacy.mjs",
+  "start": "npm run build && node server/main.mjs"
  },
  "dependencies": {
   "@capacitor-community/sqlite": "8.0.0",

@@ -30,7 +30,7 @@ function create(type=0,source=account,quick=false,weightMg=0){
       '</div></div>'+
     '<label class="full" id="exchange">兑换用途<select id="purpose"><option>换首饰</option><option>换金条</option><option>其他兑换</option></select></label>'+
     '<div class="full" id="effect"></div><div class="full" id="checks"></div>'+
-    dayInput+'<details class="full"><summary>加备注（选填）</summary><textarea aria-label="备注" id="note" maxlength="80" rows="2"></textarea></details><div class="full" id="tip"></div>',
+    dayInput+'<label class="full" id="materialLine">料型（选填）<select id="material"><option value="">不区分</option><option>板料</option><option>旧料</option><option>散料</option></select></label><label class="full">备注（选填）<textarea aria-label="备注" id="note" maxlength="80" rows="1" placeholder="如 已按折纯克重结算"></textarea></label><div class="full" id="tip"></div>',
     submitEntry,'cancelEntry()','保存')
   dlg.querySelector('.dhead button').onclick=cancelEntry
   dlg.classList.add('booking-screen')
@@ -57,7 +57,7 @@ function create(type=0,source=account,quick=false,weightMg=0){
 }
 function cancelEntry(){
   if(writing)return
-  if(!['weight','price','amount','note'].some(val))return dlg.close()
+  if(!['weight','price','amount','note','material'].some(val))return dlg.close()
   $('discardEntry').showModal()
 }
 function changeKind(i){
@@ -65,7 +65,7 @@ function changeKind(i){
   closePad()
   if(i===1&&vendorIds().length===1)return create(1,-1,true)
   entry.type=i;entry.full=false;entry.manual=false;$('kind').value=i
-  $('weight').value=$('price').value=$('amount').value=''
+  $('weight').value=$('price').value=$('amount').value=$('material').value=''
   dlg.querySelectorAll('.kind-choice').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
   buildFields()
 }
@@ -97,9 +97,29 @@ function otherVendor(id){
 function openSupplier(id){
   closePad()
   pickField=id;pickTag=-1
-  picker.innerHTML='<div class="pickhead"><div class="bar"><h2>'+$(id+'Title').textContent+'</h2>'+btn('取消','closeSupplier()','plain compact')+'</div><div class="picksearch">'+icon('search')+'<input id="pickSearch" type="search" autocomplete="off" placeholder="名称、拼音或首字母" aria-label="搜索供应商" oninput="drawSuppliers()"></div><div class="picktags" id="pickTags"></div></div><div class="picklist" id="pickList" role="list"></div>'
-  picker.showModal();drawSuppliers()
+  picker.innerHTML='<div class="pickhead"><div class="bar"><h2>'+$(id+'Title').textContent+'</h2>'+btn('＋ 新增','quickVendor()','compact')+''+btn('取消','closeSupplier()','plain compact')+'</div><div class="picksearch">'+icon('search')+'<input id="pickSearch" type="search" autocomplete="off" placeholder="名称、拼音或首字母" aria-label="搜索供应商" oninput="drawSuppliers()"></div><div class="picktags" id="pickTags"></div></div><div class="picklist" id="pickList" role="list"></div>'
+  if(!picker.open)picker.showModal();drawSuppliers()
 }
+function quickVendor(){
+  const name=val('pickSearch')
+  picker.innerHTML='<div class="pickhead"><h2>新增供应商</h2>'+field('quickName','供应商名称','text','maxlength="48" autocomplete="off" value="'+esc(name)+'"')+'<div class="error" id="pickError"></div><div class="bar">'+btn('返回','openSupplier(pickField)')+btn('保存并选用','saveQuickVendor()','primary')+'</div></div>'
+  $('quickName').focus()
+}
+async function saveQuickVendor(){
+  if(writing)return
+  const name=val('quickName')
+  if(!name||name.length>48)return $('pickError').textContent='请填写名称。'
+  if(acc.some(n=>n&&normalized(n)===normalized(name)))return $('pickError').textContent='已有同名供应商，请返回选择或在首页恢复。'
+  const next=structuredClone(directory)
+  const i=next.names.push(name)-1
+  next.links.push([])
+  picker.inert=true
+  try{
+    if(!await storeDirectory(next,'新增供应商 '+name))return $('pickError').textContent=$('err').textContent
+    chooseSupplier(i);render()
+  }finally{picker.inert=false}
+}
+picker.addEventListener('cancel',e=>{if(writing)e.preventDefault()})
 function closeSupplier(){if(picker.open)picker.close()}
 function changePickTag(k){pickTag=k;drawSuppliers()}
 function drawSuppliers(){
@@ -159,6 +179,7 @@ function buildFields(initial=-1){
   $('weight').enterKeyHint=$('prices').hidden?'done':'next'
   $('price').disabled=$('amount').disabled=$('prices').hidden
   $('exchange').hidden=type!==4
+  $('materialLine').hidden=$('prices').hidden
   $('tip').textContent=['买入的黄金记在这家。打款和图片可稍后补。','两家只记一笔，总克重不变。这里只记账。','仅记账外已有的黄金。从其他家转来请用转存。','提走实物后扣减这家的结存。','只记实际扣掉的黄金，不含工费。','仅用于卖方未挂账、直接交给收料方的采购。'][type]
   dlg.querySelector('[form="form"]').textContent='保存'+(type===5?'直送采购':kinds[type])
   recalc()
@@ -176,6 +197,7 @@ function draftRow(){
   if(!val('day')||n===null||!activeVendor(n)||!Number.isSafeInteger(w)||w<=0||([1,5].includes(t)&&(other===null||other===n||!activeVendor(other))))return null
   const note=t===4?[val('purpose'),val('note')].filter(Boolean).join(' · '):val('note')
   const r=buildRow(t===5?0:t,val('day'),t===5?other:n,t===1?other:n,w,note,$('prices').hidden?null:num('price'),!$('prices').hidden&&val('amount')?Math.round(num('amount')*100):null)
+  if((t===0||t===5)&&$('material')?.value)r.material=val('material')
   if(t===5)r.direct=true
   return r
 }
@@ -302,7 +324,7 @@ function savedEntry(r){
     (transfer?btn('继续转存','create(1,'+r.a+',true)','action'):'')+
     (buy?btn('转存这笔黄金','create(1,'+r.b+',true,'+r.w+')','action'):'')+
     (buy?btn('添加打款记录','payment('+r.i+')','action'):'')+
-    '<p class="note">图片可稍后在单据详情里补。</p></div>'
+    btn(icon('pic')+' 添加单据照片','attach('+r.i+',-1)','action')+'</div>'
   pop(name+'已记好',result,btn('查看详情','detail('+r.i+')')+btn('完成','dlg.close()','primary grow'))
   dlg.classList.add('receipt-screen')
 }

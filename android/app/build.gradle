@@ -3,12 +3,18 @@ apply plugin: 'com.android.application'
 android {
     namespace = "com.example.goldledger"
     compileSdk = rootProject.ext.compileSdkVersion
+    if (System.getenv('GOLD_SERVICE_ORIGIN')) {
+        sourceSets {
+            debug.manifest.srcFile 'src/cloud/AndroidManifest.xml'
+            release.manifest.srcFile 'src/cloud/AndroidManifest.xml'
+        }
+    }
     defaultConfig {
         applicationId "com.example.goldledger"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "0.2.3"
+        versionCode 6
+        versionName "0.3.0"
         manifestPlaceholders = [goldAppLabel: "黄金账户"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -32,7 +38,7 @@ android {
         debug {
             // A separate testing app protects prior installed test data from a different debug signer.
             applicationIdSuffix ".testv2"
-            manifestPlaceholders = [goldAppLabel: "黄金账户 0.2"]
+            manifestPlaceholders = [goldAppLabel: "黄金账户 0.3"]
         }
         release {
             minifyEnabled false

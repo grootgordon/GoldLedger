@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+<title>黄金账户 · 管理控制台</title>
+<style>
+*{box-sizing:border-box}body{max-width:860px;margin:5vh auto;padding:0 18px;background:#f4f6f3;color:#1b3f34;font:16px/1.6 system-ui}
+header,li,.actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:23px}h2{margin:0;font-size:19px}section{margin:18px 0;padding:24px;background:white;border:1px solid #dde6de;border-radius:16px}
+input,textarea,button{display:block;font:inherit;border-radius:9px;padding:10px;border:1px solid #cbd7d0;width:100%;margin:6px 0 14px}
+button{background:#194739;color:#fff;padding:9px 16px;cursor:pointer;width:auto;margin:0}
+p{color:#5c6b63}ul{padding:0}li{padding:12px 0;border-top:1px solid #edf0ea}
+output{overflow-wrap:anywhere;color:#854912}#status{position:sticky;top:0;display:block;background:#fff2d2}#status:not(:empty){padding:10px}
+</style></head><body>
+<header><h1>黄金账户 · 管理控制台</h1><button id="logout" hidden>退出</button></header>
+<output id="status"></output>
+<section id="gate"><label>管理密钥<input id="secret" type="password" autocomplete="off"></label><button id="login">进入控制台</button></section>
+<main hidden>
+<section><h2>启动配置</h2><p>公开显示，下次启动时更新。留空可撤下公告或报价。</p>
+<label>公告<textarea id="notice" maxlength="160" rows="3"></textarea></label>
+<div class="actions"><label>参考价（元/克）<input id="price" type="number" step=".01" min=".01" max="999999.99"></label>
+<label>报价日期<input id="day" type="date"></label></div><button id="publish">发布配置</button></section>
+<section><h2>云备份账户</h2><p>每个账户保留最近 5 份。备份码只显示一次，持码人可读写该账户，丢失无法找回。</p>
+<button id="issue">创建账户并生成备份码</button><output id="issued"></output><ul id="users"></ul></section></main>
+<script type="module" src="/admin.js"></script></body></html>

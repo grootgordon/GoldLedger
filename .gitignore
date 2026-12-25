@@ -90,3 +90,4 @@ GoogleService-Info.plist
 !/docs/android/gold-purchase.png
 !/docs/android/gold-transfer.png
 !/docs/android/gold-balance.png
+*.goldbook*

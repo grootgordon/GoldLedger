@@ -138,7 +138,7 @@ async function pageFixture(t,seed=true){
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  const get=id=>w.document.getElementById(id)
  const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+n,'utf8')).join('\n')
- w.eval(source+`;window.api={readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
+ w.eval(source+`;window.api={saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
  await new Promise(r=>setImmediate(r))
  assert.match(get('notice').textContent,/离线账本/)
  const input=(id,value)=>{
@@ -544,4 +544,126 @@ test('示例默认关闭，打开后账户明细只展示模拟尾号，桥接�
  assert.doesNotMatch(get('pop').textContent,/\d{13,19}/)
  const config=JSON.parse(readFileSync('capacitor.config.json','utf8'))
  assert.equal(config.android.loggingBehavior??config.loggingBehavior,'none')
+})
+
+test('便携备份跨库恢复旧目录、付款图和作废单，损坏、过期写入和事务失败均不替换原账',async t=>{
+ const {packBook,unpackBook,validateBook}=require('../src/portable.mjs')
+ const from=await open(),to=await open()
+ t.after(()=>{from.conn.close();to.conn.close()})
+ const rows=fixture()
+ rows[0].material='旧料'
+ rows[0].pays[0].files.push(receipt(png))
+ rows[2].voided='示例更正'
+ await from.store.write(rows,opening,dir,0,encode)
+ await to.store.write([],opening,dir,0,encode)
+ const bytes=await packBook(from.store,1)
+ const {book,summary}=await unpackBook(bytes)
+ assert.deepEqual(summary,{accounts:4,rows:3,images:1,payments:1,net:500000})
+ assert.deepEqual(book.directory.archived,[])
+ const corrupted=JSON.parse(new TextDecoder().decode(bytes))
+ corrupted.book.rows[0].w++
+ await assert.rejects(unpackBook(new TextEncoder().encode(JSON.stringify(corrupted))))
+ corrupted.version=2
+ await assert.rejects(unpackBook(new TextEncoder().encode(JSON.stringify(corrupted))),/升级/)
+ for(const damage of [
+   b=>b.rows[0].files.push({url:'invalid'}),
+   b=>b.rows[1].b=0,
+   b=>b.rows[0].id='<html>',
+   b=>b.rows[0].d='2026-02-31',
+   b=>b.rows[0].pays[0].files[0].chars++,
+   b=>b.directory.links[0].push(777),
+   b=>b.images={}
+ ]){
+   const broken=structuredClone(book);damage(broken)
+   assert.throws(()=>validateBook(broken))
+ }
+ await to.store.replace(book,1)
+ const restored=await to.store.read()
+ assert.equal(restored.revision,2)
+ assert.equal(restored.rows[0].material,'旧料')
+ assert.equal(restored.rows[2].voided,'示例更正')
+ const image=restored.rows[0].pays[0].files[0]
+ const original=await to.store.getImage(image)
+ assert.equal(original,await encode(new Blob([png],{type:'image/png'})))
+ await assert.rejects(to.store.replace(book,1),/conflict/)
+ to.conn.exec("CREATE TRIGGER stop BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT,'test fault'); END;")
+ await assert.rejects(to.store.replace(book,2),/test fault/)
+ assert.deepEqual(await to.store.read(),restored)
+ assert.equal(await to.store.getImage(image),original)
+})
+test('存料估值只计正结存，流水显示采购价，隐藏与历史日不泄露估值',async t=>{
+ const {w,input,get}=await pageFixture(t)
+ w.api.create(0,0)
+ input('weight','3.001');input('price','800.5');input('material','旧料')
+ await w.api.submitEntry()
+ assert.match(get('rows').textContent,/旧料 · 800.5 元\/克/)
+ w.api.create(3,1)
+ input('weight','2')
+ get('checks').querySelector('input').checked=true
+ await w.api.submitEntry()
+ get('pop').close()
+ w.api.saveQuote({day:w.api.today(),cents:80050})
+ assert.match(get('top').textContent,/存料约 ¥2,402.30/)
+ w.api.mask()
+ assert.doesNotMatch(get('top').textContent,/2,402/)
+ assert.doesNotMatch(get('rows').textContent,/800.5/)
+ w.api.mask()
+ const cutoff=get('top').querySelector('.asof input')
+ cutoff.value='2020-01-01';cutoff.onchange()
+ assert.equal(get('top').querySelector('.valuation'),null)
+})
+test('对账按毫克显示差额，切换日期后清空上次对方报价',async t=>{
+ const {w,input,get}=await pageFixture(t)
+ w.api.create(0,0);input('weight','35');await w.api.submitEntry()
+ w.api.showAccount(0);w.api.statement()
+ input('reported','34.999');assert.match(get('difference').textContent,/多 0.001/)
+ input('reported','35.001');assert.match(get('difference').textContent,/少 0.001/)
+ input('reported','35');assert.match(get('difference').textContent,/一致/)
+ input('reported','0.0001');assert.match(get('difference').textContent,/核对/)
+ get('since').onchange();assert.equal(get('reported').value,'')
+})
+test('多家供应商转存途中可补建转入方，保留备注和克重',async t=>{
+ const {w,input,get,store}=await pageFixture(t)
+ w.api.create(0,0);input('weight','100');await w.api.submitEntry()
+ w.api.create(1,0,true,100000);input('note','测试转存')
+ w.api.openSupplier('target');input('pickSearch','临时展厅')
+ w.api.quickVendor();await w.api.saveQuickVendor()
+ assert.equal(get('target').value,'4')
+ assert.equal(get('weight').value,'100.000')
+ await w.api.submitEntry()
+ const saved=await store.read()
+ assert.equal(saved.rows[1].note,'测试转存')
+ assert.equal(saved.directory.names[4],'临时展厅')
+ assert.match(get('top').textContent,/100.000/)
+ assert.equal(saved.rows[1].a,0)
+ assert.equal(saved.rows[1].b,4)
+})
+test('建卡录入正负期初，按存料和欠料筛选，首笔后不再变更期初',async t=>{
+ const {w,get,input,store}=await pageFixture(t,false)
+ for(const [name,value] of [['甲展厅','20.123'],['乙料商','-0.001'],['丙展厅','']]){
+   w.api.editLabels(-1);input('vendor',name);input('initialMg',value);await w.api.saveLabels()
+ }
+ assert.deepEqual((await store.read()).opening,[20123,-1,0])
+ w.api.quickPick(-3)
+ assert.match(get('cardGroup').textContent,/甲展厅/)
+ assert.doesNotMatch(get('cardGroup').textContent,/乙料商/)
+ w.api.quickPick(-4)
+ assert.match(get('cardGroup').textContent,/乙料商/)
+ assert.doesNotMatch(get('cardGroup').textContent,/甲展厅/)
+ assert.match(get('top').querySelector('.big').textContent,/20.122/)
+ w.api.create(0,0);input('weight','10');await w.api.submitEntry()
+ w.api.editLabels(-1);assert.equal(get('initialMg'),null)
+})
+test('对账文本仅保留本卡和克重，凭证提醒可选',async t=>{
+ const {w,input,get,choose}=await pageFixture(t)
+ w.api.create(0,0);input('weight','100');input('price','777');input('note','示例内部说明');await w.api.submitEntry()
+ w.api.create(1,0,true);choose('target',1);input('weight','30');await w.api.submitEntry()
+ assert.equal(get('pendingTask').textContent,'')
+ w.api.toggleReminders(true)
+ assert.match(get('pendingTask').textContent,/待补凭证 2 笔/)
+ w.api.showAccount(0);w.api.statement()
+ const text=get('statementText').value
+ assert.match(text,/转出 -30.000 克/)
+ assert.match(text,/期末 70.000 克/)
+ assert.doesNotMatch(text,/供应商乙|示例内部说明|777/)
 })

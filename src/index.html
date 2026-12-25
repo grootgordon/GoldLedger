@@ -404,9 +404,48 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 .tagEditor .warn{border-color:#e8cdc5;font-size:16px}
 .tagEditor .note{font-size:15px}
 #toast{max-width:calc(100% - 32px);text-align:center;pointer-events:none}
+
+.valuation{display:flex;align-items:center;gap:4px;background:transparent;color:#ffe2a3;border:0;padding:8px 0 0;font-size:14px;font-weight:500;text-align:left;min-height:36px;overflow-wrap:anywhere}
+.valuation:hover{background:transparent;text-decoration:underline}
+.valuation .icon{height:14px;width:14px}
+#announcement:not(:empty){background:#ffefd2;color:#724b1b;padding:10px 14px;margin:10px 0;border-radius:10px;overflow-wrap:anywhere}
+.entry .purchase-data{display:block;color:#79531a;overflow-wrap:anywhere}
+.tile[data-stock="yes"]{border-top:3px solid #cba35c}
+.tile[data-stock="debt"]{border-top:3px solid #cc7865}
+.tile .tile-notes{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
+.first-step{max-width:28em;margin:auto}
+#cardGroup .none .action{max-width:330px;margin:10px auto 0}
+#results .block,.statement-line{overflow-wrap:anywhere}
+#results .statement-line{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:14px 0}
+.statement-line b{flex:none}
+#difference{font-weight:600;margin-top:6px;color:var(--green)}
+#history .task-link{margin:0 16px 8px;color:#875520}
+@media(min-width:960px){
+  main{display:grid;grid-template-columns:minmax(370px,2fr) minmax(0,3fr);column-gap:22px;align-items:start}
+  #notice,#announcement,footer{grid-column:1/-1}
+  #bookBar{grid-column:1/-1}
+  #top{min-width:0}
+  #history{min-width:0}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile{padding:14px}.tile b{font-size:21px}
+  .actions{gap:7px}.actions button{padding:13px 3px;font-size:15px;gap:4px}
+  .entry{grid-template-columns:1fr 1.7fr 1.1fr .65fr 1fr;gap:8px;padding:15px 12px;font-size:14px}
+  .entry>:last-child{display:none}.entry .num{font-size:16px;overflow-wrap:anywhere}
+  .filters{padding:0 12px 12px;gap:3px}.filters button{padding:7px 9px}
+  .entry .pill,.entry .tag{font-size:12px;padding:4px}
+  .hero .big{font-size:41px}
+}
+#statementText{width:100%;margin-top:10px;font-size:15px}
+.tile{justify-content:flex-start}
+.tile .tilevalue{margin-top:10px}
+.tile .tile-notes{font-size:12px}
+#initialMg{margin-top:6px}
+#history .task-link{margin-block:0;min-height:38px}
+@media(max-width:650px){#history .phead{padding-bottom:6px}#notice{padding:6px 10px;margin:8px 0}.tile .tilevalue{margin-top:7px}}
+@media(max-width:360px){.valuation{font-size:13px}#notice{font-size:12px}}
 </style></head><body><header><div class="bar"><div class="row"><svg class="logo" viewBox="0 0 40 40"><path fill="#eccb83" d="M15 6h10l4 11H11zM5 21h11l3 11H1zm19 0h11l4 11H21z"/><path d="M15 6l3 4h9m-22 11 3 4h9m7-4 3 4h9" stroke="#fff3c2" fill="none" stroke-width="1.6"/></svg><h1 class="apptitle">黄金账户</h1></div><div class="row"><button class="compact" id="backup" hidden onclick="manage()">账本管理</button><button class="plain compact" onclick="settings()">设置</button></div></div></header>
-<main inert><div id="bookBar" class="bar bookbar"><div class="toggle" id="bookToggle" aria-label="选择账本"><button id="demoMode" aria-pressed="true" onclick="switchBook(false)">示例账本</button><button id="realMode" aria-pressed="false" onclick="switchBook(true)">本机账本</button></div><small id="hint" class="desktop grow"></small></div><div class="notice" role="alert" id="notice">正在打开本机账本…</div><div id="top"></div>
-<section class="panel" id="history"><div class="bar phead"><div class="row"><h2 id="listname">业务流水</h2><small id="count"></small></div><div class="search"><span id="lens"></span><input id="q" autocomplete="off" placeholder="单号、往来方" aria-label="搜索单号、往来方" type="search"></div></div><div class="row filters" id="filters"></div><div id="rows"></div></section><footer id="footnote" class="sub">交易、账号与凭证均为虚拟示例，刷新后复原。请勿上传真实回单。</footer></main>
+<main inert><div id="bookBar" class="bar bookbar"><div class="toggle" id="bookToggle" aria-label="选择账本"><button id="demoMode" aria-pressed="true" onclick="switchBook(false)">示例账本</button><button id="realMode" aria-pressed="false" onclick="switchBook(true)">本机账本</button></div><small id="hint" class="desktop grow"></small></div><div class="notice" role="alert" id="notice">正在打开本机账本…</div><div id="announcement" role="status"></div><div id="top"></div>
+<section class="panel" id="history"><div class="bar phead"><div class="row"><h2 id="listname">业务流水</h2><small id="count"></small></div><div class="search"><span id="lens"></span><input id="q" autocomplete="off" placeholder="搜索流水" aria-label="搜索单号、往来方" type="search"></div></div><div id="pendingTask"></div><div class="row filters" id="filters"></div><div id="rows"></div></section><footer id="footnote" class="sub">交易、账号与凭证均为虚拟示例，刷新后复原。请勿上传真实回单。</footer></main>
 <dialog id="pop"></dialog>
 <dialog id="discardEntry" aria-labelledby="discardTitle">
   <h2 id="discardTitle">这笔还没保存</h2>
@@ -416,7 +455,9 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 <script src="native.js"></script>
 <script src="book14.js"></script>
 <script src="date-picker.js"></script>
+<script src="overview.js"></script>
 <script src="views15.js"></script>
 <script src="tags15.js"></script>
 <script src="entry14.js"></script>
+<script src="transfer.js"></script>
 <script src="ledger14.js"></script></body></html>

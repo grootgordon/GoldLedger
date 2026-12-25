@@ -1,3 +1,4 @@
+import {validateBook,partSize as PART,filesOf as files} from './portable.mjs'
 // One book, one writer. The row document includes its payments and the operation log.
 // The numeric columns support inspections in SQLite without decoding those documents.
 export const ddl = `
@@ -16,8 +17,6 @@ CREATE TABLE IF NOT EXISTS evidence (
  asset TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(asset,part)
 );
 `
-const files = r=>[...r.files,...r.pays.flatMap(p=>p.files)]
-const PART=192*1024
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 export class BookStore {
   constructor(connection){this.db=connection}
@@ -51,13 +50,26 @@ export class BookStore {
     if(buf.length!==file.parts||bytes.length!==file.chars||!/^data:image\/(png|jpeg|webp);base64,/.test(bytes))throw Error('invalid image')
     return bytes
   }
-  async write(rows,opening,directory,revision,encode){
+  async replace(book,revision){
+    validateBook(book)
+    await this.write(book.rows,book.opening,book.directory,revision,null,book.images)
+  }
+  async write(rows,opening,directory,revision,encode,replaceImages=null){
     const db=this.db
     const saved=[]
     await db.beginTransaction()
     try{
       const current=(await db.query('SELECT revision FROM book_state WHERE id=1')).values?.[0]
       if((current?.revision??0)!==revision)throw Error('conflict')
+      if(replaceImages){
+        await db.run('DELETE FROM evidence',[],false)
+        await db.run('DELETE FROM journal',[],false)
+        for(const [asset,bytes] of Object.entries(replaceImages)){
+          for(let n=0;n*PART<bytes.length;n++){
+            await db.run('INSERT INTO evidence(asset,part,payload) VALUES (?,?,?)',[asset,n,bytes.slice(n*PART,(n+1)*PART)],false)
+          }
+        }
+      }
       for(const r of rows){
         const doc=structuredClone(r)
         const original=files(r), objects=files(doc)

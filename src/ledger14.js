@@ -21,6 +21,9 @@ async function readBook(){
   valid(opening.every((n,i)=>directory.names[i]!==null||n===0))
   const rows=snap?.rows||[]
   valid(rows.every((r,i)=>r.i===i&&[r.a,r.b].every(n=>Number.isInteger(n)&&n>=0&&!!directory.names[n])))
+  valid(rows.every(r=>typeof r.id==='string'&&/^[A-Za-z0-9-]+$/.test(r.id)&&/^\d{4}-\d{2}-\d{2}$/.test(r.d)&&
+    Number.isSafeInteger(r.w)&&r.w>0&&[0,1,2,3,4].includes(r.t)&&Array.isArray(r.logs)&&
+    attachments(r).every(f=>!('url' in f||'blob' in f))))
   return {rows,opening,directory,revision:snap?.revision||0}
 }
 async function switchBook(useLocal){
@@ -37,7 +40,7 @@ async function switchBook(useLocal){
     local=useLocal;data=rows;revision=snap?.revision||0;opening=snap?.opening||zero()
     date=local?today():'2026-12-24'
     $('notice').className='notice'+(local?' nativeOK':'')
-    $('notice').textContent=local?'离线账本 · 仅存本机，请定期备份':'示例账本 · 刷新后重置，不保存到本机'
+    $('notice').textContent=local?(GoldNative.browser?'离线账本 · 仅存此浏览器，请定期备份':'离线账本 · 仅存本机，请定期备份'):'示例账本 · 刷新后重置，不保存到本机'
     reset();render()
   }catch{
     $('notice').className='notice'
@@ -63,7 +66,7 @@ async function persist(rows,balances,dir=directory){
     revision++;opening=balances;directory=dir;acc=dir.names
     return true
   }catch(error){
-    fail(error?.message==='conflict'?'没有保存。账本已更新，请先记下当前输入并重启应用。':'本机写入失败，未保存。请检查手机剩余空间，备份后再试。')
+    fail(error?.message==='size'?'没有保存。浏览器账本已达便携备份上限，请减少图片并导出备份。':error?.message==='conflict'?'没有保存。账本已更新，请先记下当前输入并重启应用。':'本机写入失败，未保存。请检查手机剩余空间，备份后再试。')
     return false
   }finally{writing=false;dlg.inert=false}
 }
@@ -74,7 +77,8 @@ async function commit(r){
   return true
 }
 function settings(){
-  pop('设置','<div class="summary"><h3>黄金账户 · 0.2.3</h3><p class="sub">单机离线账本</p></div>'+
+  pop('设置','<div class="summary"><h3>黄金账户 · 0.3.0</h3><p class="sub">本机记账 · '+(GoldNative.service?'可连接服务':'离线版')+'</p></div>'+
+    '<div class="block"><div class="bar"><div><h3>提醒补凭证</h3><p class="sub">标出缺打款资料或转存凭证的单据。关闭后仍能在流水中筛选。</p></div><label class="row"><input type="checkbox" id="evidenceSetting" '+(remindEvidence?'checked':'')+' onchange="toggleReminders(this.checked)" aria-label="提醒补凭证"></label></div></div>'+
     '<div class="block"><div class="bar"><div><h3>显示示例账本</h3><p class="sub">仅演示操作，不写入真实账本。</p></div><label class="row"><input type="checkbox" id="demoSetting" '+(demoEnabled?'checked':'')+' onchange="toggleDemo(this.checked)" aria-label="显示示例账本"></label></div></div>'+
     '<div class="block">'+(local?btn('本机账本管理','manage()','action'):'')+btn('使用说明','guide()','action')+'</div>',btn('完成','dlg.close()','primary grow'))
 }
@@ -88,14 +92,15 @@ function manage(){
   if(!local)return
   const n=data.reduce((total,r)=>total+totalFiles(r),0)
   pop('本机账本管理',
-    '<div class="summary"><h3>本机账本 · '+data.length+' 笔流水 · '+n+' 张图片</h3><p class="note">本机 SQLite · 无多人同步。数据库和导出文件均未单独加密，手机解锁后可查看。</p></div>'+
+    '<div class="summary"><h3>本机账本 · '+data.length+' 笔流水 · '+n+' 张图片</h3><p class="note">'+(GoldNative.browser?'此浏览器共用一份账本，清除网站数据会丢失账本。请勿使用公共设备。':'本机 SQLite · 无多人同步。')+'本机数据和导出文件未单独加密。</p></div>'+
+    transferPanel()+
     (unusedExamples().length?btn('清理未使用的示例供应商','confirmCleanExamples()','action'):'')+
     '<div class="block"><h3>期初结存</h3>'+acc.map((a,i)=>a?kv(a+(activeVendor(i)?'':'（已停用）'),grams(opening[i])+' 克'):'').join('')+
     (data.length?'<p class="note">已有流水，期初已锁定。错单可从详情中注明原因后作废，再按正确数据重记。</p>':!vendorIds().length?'<p class="note">请先新增供应商。</p>':btn('设置期初','startBalance()','action'))+'</div>'+
-    '<div class="block"><h3>备份与恢复</h3><p>完整备份包含 SQLite 账本、原始图片、作废记录及校验清单。备份文件未加密，请保存到安全位置。</p>'+
+    (GoldNative.android?'<div class="block"><h3>Android 完整备份与恢复</h3><p>完整备份包含 SQLite 账本、原始图片、作废记录及校验清单。备份文件未加密，请保存到安全位置。</p>'+
     btn('备份账本','backupFile()','action primary')+
     btn('恢复账本','loadBackup()','action')+
-    '<div class="error" id="err" role="alert"></div><div id="bstate" class="note" role="status"></div></div>'+
+    '<div class="error" id="err" role="alert"></div><div id="bstate" class="note" role="status"></div></div>':'')+
     '<div class="notice">卸载或清除应用数据会丢失本机账本。请定期导出并核实备份，不要将这里作为唯一账本。建议只记账号尾号，图片先遮挡无关敏感信息。</div>',btn('返回账本','dlg.close()','primary grow'))
 }
 function startBalance(){
@@ -190,3 +195,21 @@ window.handleLedgerBack=()=>{
 }
 render()
 switchBook(true)
+fetchSettings()
+
+let lastDay=today()
+function checkBusinessDay(){
+  if(document.hidden||dlg.open||writing||switching||exporting)return
+  const day=today()
+  if(lastDay===day)return
+  if(local){
+    if(oldView?.date===lastDay)oldView.date=day
+    if(date===lastDay)date=day
+    render()
+  }
+  lastDay=day
+  fetchSettings()
+}
+document.addEventListener('visibilitychange',checkBusinessDay)
+dlg.addEventListener('close',checkBusinessDay)
+setInterval(checkBusinessDay,60000)

@@ -10,6 +10,13 @@ const kinds=['采购','转存','存入','取出','兑换'],codes=['CG','ZC','CR'
 const demo=[],zero=()=>acc.map(()=>0)
 let demoEnabled=false;try{demoEnabled=localStorage.getItem('gold-demo-visible')==='1'}catch{}
 let local=false,opening=zero(),revision=0,db,writing=false,switching=false
+let remindEvidence=false
+try{remindEvidence=localStorage.getItem('evidence-reminders')==='1'}catch{}
+function toggleReminders(enabled){
+  remindEvidence=enabled
+  try{localStorage.setItem('evidence-reminders',enabled?'1':'0')}catch{}
+  render()
+}
 const operatorName='老板'
 let data=demo,account=-1,filter='全部',date='2026-12-24',timer,staged=[],busy=false
 const g=v=>((v||0)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}),money=v=>v==null?'未填':'¥'+(v/100).toLocaleString('en-US',{minimumFractionDigits:2}),now=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16)
@@ -33,7 +40,7 @@ function missing(r){
   return r.t===1&&!r.files.length?'待补转存凭证':''
 }
 function totalFiles(r){return r.files.length+r.pays.reduce((n,p)=>n+p.files.length,0)}
-function mark(r){if(r.voided)return '<span class="tag">已作废</span>';let n=totalFiles(r);return missing(r)?'<span class="pill pending">待补凭证</span>':n?'<span class="pill">'+icon('pic')+n+' 张凭证</span>':'<span class="tag">暂无附件</span>'}
+function mark(r){if(r.voided)return '<span class="tag">已作废</span>';let n=totalFiles(r);return remindEvidence&&missing(r)?'<span class="pill pending">待补凭证</span>':n?'<span class="pill">'+icon('pic')+n+' 张凭证</span>':'<span class="tag">暂无附件</span>'}
 const dlg=$('pop'),kv=(k,v)=>'<div class="kv"><span>'+esc(k)+'</span><span>'+esc(v)+'</span></div>',btn=(txt,act,cls='compact')=>'<button type="button" class="'+cls+'" onclick="'+act+'">'+txt+'</button>'
 function toast(t){clearTimeout(timer);$('toast').textContent=t;timer=setTimeout(()=>$('toast').textContent='',2600)}
 function pop(title,inside,foot=''){if(writing)return;dlg.classList.remove('booking-screen','receipt-screen','pad-open');dlg.innerHTML='<div class="bar dhead"><h2>'+title+'</h2><button aria-label="关闭" onclick="dlg.close()" class="plain">'+icon('close')+'</button></div><div class="inside">'+inside+'</div>'+(foot?'<div class="foot bar">'+foot+'</div>':'');mountDateFields(dlg);if(!dlg.open)dlg.showModal();dlg.scrollTop=0;loadImages()}
@@ -41,10 +48,10 @@ function fileList(r,j){let files=j<0?r.files:r.pays[j].files
 return files.map((f,k)=>'<button class="file" onclick="preview('+[r.i,j,k]+')">'+(f.asset?'<img alt="凭证缩略图" data-pic="'+[r.i,j,k]+'">':f.url?'<img alt="凭证缩略图" src="'+f.url+'">':'<span class="thumb mid">'+icon(j<0?'pic':'file')+'</span>')+'<span class="grow">'+esc(f.type)+(f.url||f.asset?'':' · 示例')+'<small>'+esc(f.src)+' · '+esc(f.who)+' · '+esc(f.time)+'</small></span>'+icon('next')+'</button>').join('')}
 function detail(i,msg=''){
 if(masked){pop('已隐藏数字','查看单据会显示克重和金额。',btn('取消','dlg.close()')+btn('显示并查看','masked=false;render();detail('+i+')','primary'));return}
-let r=data[i],miss=missing(r),pay=paidAmount(r)
+let r=data[i],miss=remindEvidence&&missing(r),pay=paidAmount(r)
 let inside=(msg?'<div class="notice" style="margin:0 0 12px">'+esc(msg)+'</div>':'')+'<div class="summary"><div class="bar"><small>'+r.d+' · '+r.id+'</small>'+mark(r)+'</div><h2>'+subject(r)+'</h2><b>'+g(r.w)+'</b> 克<div class="sub">'+(r.t===1?'转出、转入共用此单，净结存不变':r.t===0?'存入 '+displayName(r.b):r.t>=3?'从本账户扣减':'本账户增加')+'</div></div>'+(miss?'<div class="notice">'+miss+'，可在本单补充。</div>':'')
 if(r.t===0){
-  inside+='<div class="block">'+kv('采购单价',r.price==null?'未填':r.price.toFixed(4)+' 元/克')+kv('单据总金额',money(r.total))
+  inside+='<div class="block">'+(r.material?kv('料型',r.material):'')+kv('采购单价',r.price==null?'未填':r.price.toFixed(4)+' 元/克')+kv('单据总金额',money(r.total))
   inside+=kv('已记录打款',r.pays.length?money(pay):'未登记')+(r.total!=null&&r.pays.length?kv('实付与单据差额',money(pay-r.total)):'')+'</div><div class="block"><h3>打款记录 · '+r.pays.length+' 笔</h3>'
   r.pays.forEach((p,j)=>{inside+='<div style="padding:8px 0"><div class="bar"><b>第 '+(j+1)+' 笔</b><b>'+money(p.amount)+'</b></div>'+kv('我方打款账号','•••• '+p.from.slice(-4))+kv('对方收款账号','•••• '+p.to.slice(-4))+kv('打款时间',p.time)+kv('经办人',p.by)+'<details><summary class="sub">查看账户明细</summary>'+kv('我方',p.from)+kv('对方',p.to)+'</details>'+fileList(r,j)+(canAttach(r,j)?btn(p.files.length?'追加付款截图':'补付款截图','attach('+i+','+j+')',p.files.length?'compact':'primary compact'):'')+'</div>'})
   if(!r.voided)inside+=btn('＋ 添加打款记录','payment('+i+')','action')

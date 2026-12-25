@@ -4,6 +4,12 @@ import {CapacitorSQLite,SQLiteConnection} from '@capacitor-community/sqlite'
 import {pinyin} from 'pinyin-pro'
 import {BookStore} from './storage.mjs'
 
+import {cloudService} from './cloud.mjs'
+import {browserStore} from './browser-store.mjs'
+export {packBook,unpackBook,fileLimit} from './portable.mjs'
+export const browser=!Capacitor.isNativePlatform()
+export const android=Capacitor.getPlatform()==='android'
+export const service=browser?cloudService(location.origin):android&&__SERVICE__?cloudService(__SERVICE__):null
 const sqlite=new SQLiteConnection(CapacitorSQLite)
 const database='goldledger'
 const Backup=registerPlugin('GoldBackup')
@@ -11,7 +17,7 @@ const datePicker=registerPlugin('GoldDatePicker')
 export const pickDate=Capacitor.getPlatform()==='android'&&Capacitor.isPluginAvailable('GoldDatePicker')
   ? options=>datePicker.pick(options) : null
 async function connect(){
-  if(!Capacitor.isNativePlatform())throw Error('native platform required')
+  if(browser)return browserStore()
   const active=(await sqlite.checkConnectionsConsistency()).result && (await sqlite.isConnection(database,false)).result
   const db=active?await sqlite.retrieveConnection(database,false):await sqlite.createConnection(database,false,'no-encryption',1,false)
   if(!(await db.isDBOpen()).result)await db.open()
@@ -57,3 +63,25 @@ if(Capacitor.getPlatform()==='android'){
 }
 
 export function supplierKeys(name){const clean=s=>s.toLowerCase().replace(/\s/g,'');const full=clean(pinyin(name,{toneType:'none'}));const initial=clean(pinyin(name,{pattern:'first',toneType:'none'}));return {full,initial,group:/^[a-z]/i.test(full)?full[0].toUpperCase():'#'}}
+
+export async function savePortable(bytes){
+  const name='GoldLedger-'+new Date().toISOString().replace(/[:.]/g,'-')+'.goldbook'
+  if(browser){
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}))
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    return
+  }
+  const {Filesystem,Directory}=await import('@capacitor/filesystem')
+  const {Share}=await import('@capacitor/share')
+  const target={path:name,directory:Directory.Cache}
+  for(let i=0;i<bytes.length;i+=49152){
+    const data=btoa(String.fromCharCode(...bytes.subarray(i,i+49152)))
+    if(i)await Filesystem.appendFile({...target,data})
+    else await Filesystem.writeFile({...target,data})
+  }
+  const {uri}=await Filesystem.getUri(target)
+  await Share.share({files:[uri],title:'保存黄金账户便携备份'})
+}
