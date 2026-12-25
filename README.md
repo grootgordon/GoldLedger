@@ -2,12 +2,13 @@
 
 **给珠宝店老板用的离线黄金账本。** 每家供应商一张卡，打开就能看见黄金存在哪家、各有多少克。
 
-向甲金行买了 **100 克**，每克 **800 元**。再转 **30 克** 到乙金行。账上该怎么记？
+向甲金行买了 **100 克**，每克 **800 元**，再转 **30 克** 到乙金行。填好克重和单价，账本就算出 **80,000 元**。转存只记一笔，甲金行剩 **70 克**，乙金行有 **30 克**，合计仍是 **100 克**。
 
-| ① 记采购 | ② 转存到乙金行 | ③ 看两家结存 |
-| :---: | :---: | :---: |
-| [![采购页，填克重和单价，自动算出 80000 元](docs/android/gold-purchase.png)](docs/android/gold-purchase.png) | [![转存页，转出方甲金行，转入方乙金行，转存 30 克](docs/android/gold-transfer.png)](docs/android/gold-transfer.png) | [![总览，甲金行 70 克，乙金行 30 克，全账 100 克](docs/android/gold-balance.png)](docs/android/gold-balance.png) |
-| 填克重、单价，自动算出 **80,000 元** | 只记一笔，两家同时更新 | 甲 **70 克**，乙 **30 克**，合计 **100 克** |
+<p align="center">
+  <a href="docs/android/gold-purchase.png"><img src="docs/android/gold-purchase.png" width="260" alt="记采购，输入克重和单价，自动算出 80,000 元"></a>
+  <a href="docs/android/gold-transfer.png"><img src="docs/android/gold-transfer.png" width="260" alt="记转存，从甲金行转 30 克到乙金行"></a>
+  <a href="docs/android/gold-balance.png"><img src="docs/android/gold-balance.png" width="260" alt="核对结存，甲金行 70 克，乙金行 30 克，合计 100 克"></a>
+</p>
 
 *Android 版界面预览，使用模拟数据和触屏模拟。点图片可放大。*
 
