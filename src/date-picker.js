@@ -28,8 +28,8 @@ function mountDateFields(root){
       const [datePart,timePart]=input.value.split('T')
       const formatted=datePart.replaceAll('-','.')
       const shown=datePart===today()&&!timed?(overview?'今天':'今天 · '+formatted):formatted
-      day.innerHTML=icon('calendar')+'<span>'+(timed?'打款日期':title)+'</span><strong>'+esc(shown)+'</strong>'
-      if(time)time.innerHTML=icon('clock')+'<span>打款时间</span><strong>'+esc(timePart)+'</strong>'
+      day.innerHTML=icon('calendar')+'<span>'+(timed?title.replace('时间','日期'):title)+'</span><strong>'+esc(shown)+'</strong>'
+      if(time)time.innerHTML=icon('clock')+'<span>'+esc(title)+'</span><strong>'+esc(timePart)+'</strong>'
     }
     async function pick(kind){
       if(datePickerOpen)return
@@ -39,7 +39,7 @@ function mountDateFields(root){
       const [datePart,timePart]=previous.split('T')
       try{
         const result=await GoldNative.pickDate({
-          kind,value:kind==='time'?timePart:datePart,min:input.min,max:input.max,today:today()
+          kind,value:kind==='time'?timePart:datePart,min:input.min.slice(0,10),max:input.max.slice(0,10),today:today()
         })
         if(result.cancelled||!input.isConnected||input.value!==previous||root===dlg&&!dlg.open)return
         const next=kind==='time'?datePart+'T'+result.value:result.value+(timed?'T'+timePart:'')

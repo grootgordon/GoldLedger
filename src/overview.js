@@ -45,7 +45,15 @@ async function fetchSettings(){
   }catch{/* Public settings are optional, even on a cold start. */}
 }
 function purchaseInfo(r){
-  if(r.t!==0||masked)return ''
+  if((r.t!==0&&r.t!==5)||masked)return ''
   const text=[r.material,r.price!=null?r.price+' 元/克':'',r.total!=null?money(r.total):''].filter(Boolean)
+  if(r.t===5&&!r.voided){
+    const due=r.total-collected(r,date)
+    text.push(due?'待收 '+money(due):'已收清')
+  }
+  if(r.t===0&&!r.voided&&r.total!=null){
+    const due=r.total-collected(r,date)
+    text.push(due>0?'待付 '+money(due):due<0?'多付 '+money(-due):'已付清')
+  }
   return text.length?'<small class="purchase-data">'+esc(text.join(' · '))+'</small>':''
 }

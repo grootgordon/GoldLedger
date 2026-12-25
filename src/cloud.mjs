@@ -34,12 +34,17 @@ export function cloudService(origin){
         method:body?'POST':'GET',body,signal:controller.signal,
         cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
       })
-      if(!res.ok)throw Error(res.status===401?'备份码无效或已停用':res.status===413?'文件过大':'服务暂不可用')
+      if(!res.ok)throw Error(res.status===401?'备份码无效或已停用':res.status===403?'邀请码无效、已使用或已过期':res.status===413?'文件过大':'服务暂不可用')
       return binary?await res.arrayBuffer():await res.json()
     }finally{clearTimeout(timeout)}
   }
   return {
     config:()=>request('config'),
+    generateKey,
+    async register(invite,secret){
+      const {token}=await credentials(secret)
+      return request('register',token,JSON.stringify({invite}))
+    },
     async connect(secret){
       const {token,seal,unseal}=await credentials(secret)
       return {

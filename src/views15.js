@@ -6,6 +6,7 @@ Object.assign(shapes,{
  buy:'M3 9h18v12H3zM8 9V7a4 4 0 0 1 8 0v2m-7 6h6m-3-3v6',
  move:'M3 7h17l-4-4M21 17H4l4 4',
  swap:'m2 9 5-6h10l5 6-10 12L2 9h20M12 3 8 9l4 12 4-12-4-6',
+ sell:'M3 5h2l3 11h11l3-8H7M9 20h.3M18 20h.3M14 1v5m-2-2 2 2 2-2',
  more:'M5 12h.2M12 12h.2M19 12h.2'
 })
 const titleCase=t=>esc(t)
@@ -25,7 +26,7 @@ function balances(day){
 function reset(){filter='全部';account=-1;$('q').value='';oldView=null}
 function showAccount(i){
   if(i>=0){
-    if(!acc[i])return
+    if(!isStock(i))return
     if(account<0){homeScroll=window.scrollY;oldView={date,filter,query:$('q').value}}
     account=i;filter='全部';$('q').value='';render();window.scrollTo(0,0)
   }else{
@@ -38,9 +39,12 @@ function allRows(){filter='全部';$('q').value='';list()}
 function subject(r){
   if(r.t===1)return displayName(r.a)+' → '+displayName(r.b)
   if(r.t===0)return '向'+displayName(r.a)+'购料'+(r.a!==r.b?' · 存入'+displayName(r.b):'')
+  if(r.t===5)return '卖给'+displayName(buyerOf(r))+' · 从'+displayName(r.b)+'扣料'
+  if(r.t===6)return displayName(r.b)+' · 自用 · '+esc(r.note)
   return displayName(r.b)+' · '+(r.t===4?esc(r.note||'兑换'):kinds[r.t])
 }
 function render(){
+  backupNotice()
   const home=account===-1
   $('realMode').setAttribute('aria-pressed',String(local));$('demoMode').setAttribute('aria-pressed',String(!local))
   $('backup').hidden=!local
@@ -48,6 +52,7 @@ function render(){
   $('hint').textContent=local?'离线记账，请定期备份。':'示例刷新复原，保存请用本机账本。'
   $('footnote').textContent=local?'清除数据或换机前请导出备份。':'示例数据刷新后重置。需保存请切换到本机账本，请勿上传真实回单。'
   $('bookBar').hidden=!demoEnabled
+  if(demoEnabled)mountChoice($('bookToggle'),'切换账本',['示例账本','本机账本'],Number(local),i=>switchBook(i===1))
   const b=balances(date),sum=b.reduce((v,n)=>v+n,0),owe=b.reduce((v,n)=>v-Math.min(n,0),0)
   const pending=remindEvidence&&data.filter(r=>r.d<=date&&missing(r)&&(home||r.b===account||r.t===1&&r.a===account)).length
   const wave=Array.from({length:26},(_,i)=>'<path d="M0 '+(235+i*2)+' C220 '+(240-i*10)+' 360 '+(50+i*8)+' 690 '+(i*4-60)+'"/>').join('')
@@ -74,25 +79,38 @@ function actionPanel(pending){
   const home=account<0
   let bar=''
   if(canPost()&&vendorIds().length){
-    const actions=[['记采购','buy','create(0,account,true)'],['记转存','move','create(1,account,true)'],
-      ['兑换','swap','create(4,account,true)'],['更多','more','extraActions()']]
+    const actions=[['记采购','buy','create(0,account,true)'],['记销售','sell','create(5,account,true)'],['记转存','move','create(1,account,true)'],
+      ['自用','shop','create(6,account,true)'],
+      ['兑换','swap','create(4,account,true)'],['更多','more','extraActions(this)']]
     bar='<div class="actions">'+actions.map(([txt,img,act])=>btn(icon(img)+txt,act,'mid')).join('')+'</div>'
   }
-  if(home)return bar
-  if(!activeVendor(account))return '<div class="notice">已停用 · 结存仍计入全账'+btn('恢复供应商','restoreVendor(account)','action')+'</div>'+btn('查看对账单','statement()','action')
+  if(home)return bar+salesPanel()
+  if(!activeVendor(account))return '<div class="notice">已停用 · 结存仍计入全账'+btn('恢复存料卡','restoreVendor(account)','action')+'</div>'+btn('查看对账单','statement()','action')
   const labels=directory.links[account].map(i=>'<span class="tag">'+esc(directory.labels[i])+'</span>').join('')
-  return bar+btn('本卡对账','statement()','action')+'<div class="bar wrap tagline"><div class="row wrap grow">'+labels+btn(icon('label')+' 编辑供应商','editLabels(account)','compact edit-vendor')+'</div>'+(pending?btn('待补凭证 '+pending+' 笔','due()','compact pending'):'')+'</div>'
+  return bar+'<div class="grid">'+btn('本卡对账','statement()','action'+(isParty(account)?'':' full'))+
+    (isParty(account)?btn('买卖往来','partyDetail(account)','action'):'')+'</div>'+'<div class="bar wrap tagline"><div class="row wrap grow">'+labels+btn(icon('label')+' 编辑存料卡','editLabels(account)','compact edit-vendor')+'</div>'+(pending?btn('待补凭证 '+pending+' 笔','due()','compact pending'):'')+'</div>'
 }
-function extraActions(){
+function extraActions(anchor){
   if(!canPost())return
-  if(account<0)return pop('更多记账方式',
-    btn('存入 · 账外黄金','create(2,-1,true)','action')+
-    btn('取出 · 提走实物','create(3,-1,true)','action')+
-    btn('记一笔 · 全部类型','create()','action'))
-  pop('更多操作','<div class="summary"><h3>'+displayName(account)+'</h3>本卡结存 '+grams(balances(date)[account])+' 克</div>'+
-    btn('存入 · 账外黄金','create(2)','action')+btn('取出 · 提走实物','create(3)','action')+
-    btn('对账 · 按日期核对','statement()','action')+btn('编辑供应商','editLabels(account)','action')+
-    btn('直送采购 · 卖方未挂账','create(5)','action')+'<p class="note">仅当卖方没有记存料、由本家直接收料时使用直送采购。</p>')
+  const home=account<0
+  const items=['存入 · 账外黄金','取出 · 提走实物']
+  const actions=[()=>create(2,account,true),()=>create(3,account,true)]
+  if(home){
+    items.push('记一笔 · 全部类型')
+    actions.push(()=>create())
+  }else{
+    items.push('对账 · 按日期核对','编辑存料卡','直送采购 · 卖方未挂账')
+    actions.push(()=>statement(),()=>editLabels(account),()=>create(DIRECT))
+  }
+  const title=home?'更多记账方式':'更多操作'
+  const context=home?'':acc[account]+' · 结存 '+grams(balances(date)[account])+' 克'
+  const fallback=()=>{
+    pop(title,(home?'':'<div class="summary">'+esc(context)+'</div>')+
+      items.map(item=>'<button type="button" class="action">'+item+'</button>').join('')+
+      (home?'':'<p class="note">直送采购选实际卖方，库存只增加到这张卡，无需另记转存。</p>'))
+    dlg.querySelectorAll('.action').forEach((button,i)=>button.onclick=actions[i])
+  }
+  return nativeMenu(anchor,{title:context||title,items},i=>actions[i](),fallback)
 }
 function statement(){
   const start=data.filter(r=>diff(r,account)).map(r=>r.d).filter(d=>d<=date).sort()[0]||date
@@ -133,7 +151,9 @@ const ordered=d=>data.filter(r=>r.d<=d).sort((a,b)=>a.d.localeCompare(b.d)||a.i-
 function rowTitle(r){
   if(account<0)return subject(r)
   if(r.t===1)return r.b===account?'转入自'+displayName(r.a):'转出至'+displayName(r.b)
-  if(r.t===0&&r.a!==r.b)return (r.direct?'直送采购':'历史异地入账')+' · 来自'+displayName(r.a)
+  if(r.t===0&&r.a!==r.b)return (r.direct?'直送采购':'采购')+' · 来自'+displayName(r.a)
+  if(r.t===5)return '销售给'+displayName(buyerOf(r))
+  if(r.t===6)return '自用 · '+esc(r.note)
   return r.t===4?'兑换 · '+esc(r.note||'换首饰'):kinds[r.t]
 }
 const signed=n=>masked?'••••':(n>0?'+':'')+g(n)
@@ -141,14 +161,16 @@ function list(){
   const home=account<0,term=$('q').value.trim().toLowerCase()
   $('history').hidden=home&&!data.length&&!vendorIds().length
   $('listname').textContent=home?'全账流水':'本卡流水'
-  $('filters').innerHTML=['全部','待补凭证',...kinds,'已作废'].map(k=>'<button class="'+(filter===k?'on':'')+'" onclick="filter=this.textContent;list()">'+k+'</button>').join('')
+  const types=['全部','销售','自用','采购','转存','兑换','存入','取出','待补凭证','已作废']
+  $('filters').innerHTML=types.map(k=>'<button aria-pressed="'+(filter===k)+'" class="'+(filter===k?'on':'')+'" onclick="filter=this.textContent;list()">'+k+'</button>').join('')
+  mountChoice($('filters'),'流水筛选',types,types.indexOf(filter),i=>{filter=types[i];list()})
   let running=opening[account]||0
   const arr=[]
   for(const r of ordered(date)){
     if(!home&&r.b!==account&&!(r.t===1&&r.a===account))continue
     if(!home)running+=diff(r,account)
     if(filter!=='全部'&&!(filter==='待补凭证'?missing(r):filter==='已作废'?r.voided:kinds[r.t]===filter&&!r.voided))continue
-    if(![r.id,acc[r.a],acc[r.b],r.material,r.note,r.t===4?'消费 兑换':kinds[r.t]].join(' ').toLowerCase().includes(term))continue
+    if(![r.id,acc[r.a],acc[r.b],r.t===5?acc[buyerOf(r)]:'',r.material,r.note,r.t===4?'消费 兑换':kinds[r.t]].join(' ').toLowerCase().includes(term))continue
     arr.push([r,running])
   }
   $('count').textContent=arr.length+' 笔'
@@ -165,5 +187,9 @@ function list(){
   }).join('')+(!arr.length?'<div class="none">'+(filter==='待补凭证'&&!term?'当前范围没有待补凭证':'当前范围没有匹配的流水')+'<br>'+btn('清除流水筛选','allRows()','plain')+'</div>':'')
 }
 function guide(){
-  pop('使用说明','<div class="summary"><b style="font-size:18px">每家供应商各有一份结存</b><p>卡片里的采购、转存、兑换都记在同一份流水里。</p></div><div class="block"><h3>管理供应商</h3>老板可在供应商卡片中点「编辑供应商」改名、改标签或删除。已有期初或流水的供应商可停用，仍计入全账。点首页「已停用」可恢复。<br>在总览点「筛选」，可同时勾选几个标签。卡片上方单列筛选小计，全账净结存和全账流水不受影响。进卡后点「编辑供应商」新建或勾选，标签不会限制转存。</div><div class="block"><h3>买料后再转存</h3>首页点「记采购」，选供应商，填克重和单价，总金额自动算好。保存后点「转存这笔黄金」，选要转到哪家，克重可改。也可从首页点「记转存」。两家共用一个单号。只在卖方从未挂账时，才在收料卡的「更多」里用直送采购。</div><div class="block"><h3>凭证跟着原单走</h3>在采购单下添加打款记录和对应的回单。转存时从任意一方补业务图片即可，不重复记存入。仅登记流水，不实际付款或调料。</div><div class="notice">示例数据刷新复原。要保留自己的记录，请选「本机账本」。仅保存在本机中。卸载或换机前请先在账本管理中备份。标签和回单不会自动同步给别人。</div>',btn('知道了','dlg.close()','primary grow'))
+  pop('使用说明','<div class="summary"><h3>买卖看往来方，库存看存料卡</h3>每家公司或个人建一次档案，就能向对方买料、卖料。身份类型可后补。</div>'+
+    '<div class="block"><h3>采购与回收</h3>金料拿回店内，先建「本店库存」。记采购时选入库卡和卖方。留在卖方处时可选其存料卡，直接送到另一处则选实际收料卡。只记一单。已付款可分次登记。</div>'+
+    '<div class="block"><h3>销售与自用</h3>记销售时选扣料卡和买方，保存后按实际到账登记收款。在「往来方」里查看双方的买卖和待收待付。店内消耗点「自用」。无需重复记取出。</div>'+
+    '<div class="block"><h3>存料与对账</h3>公司或个人代为保管金料，可在往来明细点「编辑档案」开通存料卡。首页长按存料卡拖动，松手自动保存。也可点「排序」置顶或恢复默认，点「保存顺序」生效。变更存放位置用转存，两张卡只记一单。卡内「本卡对账」核对克重，「买卖往来」核对货款。停用后保留结存和旧单。</div>'+
+    '<div class="notice">示例数据刷新复原。本机账本请定期备份到设备外。上传、恢复均需主动操作。</div>',btn('知道了','dlg.close()','primary grow'))
 }

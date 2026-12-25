@@ -1,4 +1,4 @@
-import {validateBook,partSize as PART,filesOf as files} from './portable.mjs'
+import {validateBook,validateTrades,partSize as PART,filesOf as files} from './portable.mjs'
 // One book, one writer. The row document includes its payments and the operation log.
 // The numeric columns support inspections in SQLite without decoding those documents.
 export const ddl = `
@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS book_state (
 );
 CREATE TABLE IF NOT EXISTS journal (
  seq INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, day TEXT NOT NULL,
- kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 4), source_id INTEGER NOT NULL,
+ kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 6), source_id INTEGER NOT NULL,
  target_id INTEGER NOT NULL, weight_mg INTEGER NOT NULL CHECK(weight_mg>0),
  cancelled INTEGER NOT NULL DEFAULT 0, document_json TEXT NOT NULL,
  CHECK(kind<>1 OR source_id<>target_id)
@@ -20,7 +20,25 @@ CREATE TABLE IF NOT EXISTS evidence (
 const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 export class BookStore {
   constructor(connection){this.db=connection}
-  async init(){await this.db.execute(ddl)}
+  async init(){
+    const db=this.db
+    await db.execute(ddl)
+    const schema=(await db.query("SELECT sql FROM sqlite_master WHERE name='journal'")).values[0].sql
+    if(!/kind BETWEEN 0 AND 4/i.test(schema))return
+    // Rebuild only the constrained table. The index follows the old table until DROP.
+    await db.beginTransaction()
+    try{
+      await db.execute(`ALTER TABLE journal RENAME TO journal_old;
+        ${ddl}
+        INSERT INTO journal SELECT * FROM journal_old;
+        DROP TABLE journal_old;
+        CREATE INDEX IF NOT EXISTS journal_day ON journal(day,seq);`,false)
+      await db.commitTransaction()
+    }catch(e){
+      await db.rollbackTransaction()
+      throw e
+    }
+  }
   async read(){
     const state=(await this.db.query('SELECT revision,directory_json,opening_json FROM book_state WHERE id=1')).values?.[0]
     const rows=[]
@@ -34,7 +52,9 @@ export class BookStore {
       if(page.length<128)break
     }
     if(!state){if(rows.length)throw Error('state');return null}
-    return {revision:state.revision,opening:JSON.parse(state.opening_json),directory:JSON.parse(state.directory_json),rows}
+    const directory=JSON.parse(state.directory_json),opening=JSON.parse(state.opening_json)
+    validateTrades(directory,rows,opening)
+    return {revision:state.revision,opening,directory,rows}
   }
   async getImage(file){
     if(!/^[0-9a-f]{32}$/.test(file.asset)||!Number.isInteger(file.parts)||file.parts<1||file.parts>72)throw Error('asset')
@@ -55,6 +75,7 @@ export class BookStore {
     await this.write(book.rows,book.opening,book.directory,revision,null,book.images)
   }
   async write(rows,opening,directory,revision,encode,replaceImages=null){
+    validateTrades(directory,rows,opening)
     const db=this.db
     const saved=[]
     await db.beginTransaction()

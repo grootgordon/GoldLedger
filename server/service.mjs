@@ -1,12 +1,12 @@
 import {DatabaseSync} from 'node:sqlite'
 import {createServer} from 'node:http'
-import {createHash,timingSafeEqual} from 'node:crypto'
+import {createHash,timingSafeEqual,randomBytes} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {fileLimit} from '../src/portable.mjs'
 
 const hash=s=>createHash('sha256').update(s).digest()
 const invalid=status=>{throw Object.assign(Error('request rejected'),{status})}
-const asset=/^\/(?:index\.html|(?:native|book14|overview|date-picker|views15|tags15|entry14|transfer|ledger14)\.js|licenses\/(?:AGPL-3.0-only|pinyin-pro)\.txt)$/
+const asset=/^\/(?:index\.html|(?:native|book14|overview|parties|date-picker|native-menu|views15|card-order|tags15|entry14|transfer|ledger14)\.js|licenses\/(?:AGPL-3.0-only|pinyin-pro)\.txt)$/
 const consoleAsset=/^\/(?:admin\.html|admin\.js)$/
 async function receive(req,max){
   if(Number(req.headers['content-length'])>max)invalid(413)
@@ -41,7 +41,38 @@ export function ledgerServer({path,adminKey}){
     CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,auth BLOB NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS backups(id INTEGER PRIMARY KEY AUTOINCREMENT,owner INTEGER NOT NULL REFERENCES users(id),created TEXT NOT NULL,payload BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS by_owner ON backups(owner,id);
+    CREATE TABLE IF NOT EXISTS invites(digest BLOB PRIMARY KEY,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY CHECK(id=1),content TEXT NOT NULL);`)
+  if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='joined')){
+    db.exec('ALTER TABLE users ADD COLUMN joined TEXT')
+  }
+  function newAccount(token){
+    if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))invalid(400)
+    const result=db.prepare('INSERT OR IGNORE INTO users(auth,joined) VALUES(?,?)').run(hash(token),new Date().toISOString())
+    if(!result.changes)invalid(409)
+    return result.lastInsertRowid
+  }
+  function overview(params){
+    const page=Number(params.get('page')||1),limit=20
+    const id=params.get('id')||'',filter=params.get('filter')||'all'
+    if(!Number.isSafeInteger(page)||page<1||page>1000000||id&&!/^[1-9]\d{0,14}$/.test(id))invalid(400)
+    const ago=days=>new Date(Date.now()-days*86400000).toISOString()
+    const week=ago(7),month=ago(30)
+    const users=db.prepare(`SELECT u.id,u.active,u.joined,count(b.id) AS copies,
+        max(b.created) AS latest,coalesce(sum(length(b.payload)),0) AS bytes
+        FROM users u LEFT JOIN backups b ON u.id=b.owner GROUP BY u.id ORDER BY u.id DESC`).all()
+    const metrics={total:users.length,enabled:0,disabled:0,joined:0,never:0,week:0,month:0,stale:0,bytes:0,copies:0}
+    const matches=[]
+    if(!['all','enabled','disabled','joined','never','week','month','stale'].includes(filter))invalid(400)
+    for(const u of users){
+      const flags={enabled:!!u.active,disabled:!u.active,joined:u.joined>=week,never:!u.latest,
+        week:u.latest>=week,month:u.latest>=month,stale:!!u.latest&&u.latest<month}
+      for(const [k,v] of Object.entries(flags))if(v)metrics[k]++
+      metrics.bytes+=u.bytes;metrics.copies+=u.copies
+      if((!id||String(u.id)===id)&&(filter==='all'||flags[filter]))matches.push(u)
+    }
+    return {config:getConfig(),metrics,total:matches.length,page,limit,users:matches.slice((page-1)*limit,page*limit)}
+  }
   const getConfig=()=>JSON.parse(db.prepare('SELECT content FROM config WHERE id=1').get()?.content||'{"notice":"","quote":null}')
   async function handle(req,res){
     const method=req.method,url=req.url
@@ -71,11 +102,28 @@ export function ledgerServer({path,adminKey}){
     const auth=req.headers.authorization
     if(!adminKey||!auth?.startsWith('Bearer '))invalid(401)
     const token=auth.slice(7)
+    if(method==='POST'&&url==='/api/register'){
+      const {invite}=(await json(req))||{}
+      if(typeof invite!=='string'||!/^[a-f0-9]{32}$/.test(invite))invalid(400)
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const result=db.prepare('DELETE FROM invites WHERE digest=? AND expires>?').run(hash(invite),Date.now())
+        if(!result.changes)invalid(403)
+        const id=newAccount(token)
+        db.exec('COMMIT')
+        return reply({id})
+      }catch(e){db.exec('ROLLBACK');throw e}
+    }
     if(url.startsWith('/api/admin/')){
       if(!timingSafeEqual(hash(token),hash(adminKey)))invalid(401)
-      if(method==='GET'&&url==='/api/admin/overview'){
-        const users=db.prepare('SELECT u.id,u.active,count(b.id) AS copies FROM users u LEFT JOIN backups b ON u.id=b.owner GROUP BY u.id ORDER BY u.id DESC').all()
-        return reply({config:getConfig(),users})
+      if(method==='GET'&&url.split('?')[0]==='/api/admin/overview'){
+        return reply(overview(new URLSearchParams(url.split('?')[1])))
+      }
+      if(method==='POST'&&url==='/api/admin/invites'){
+        const invite=randomBytes(16).toString('hex'),expires=Date.now()+7*86400000
+        db.prepare('DELETE FROM invites WHERE expires<=?').run(Date.now())
+        db.prepare('INSERT INTO invites VALUES(?,?)').run(hash(invite),expires)
+        return reply({invite,expires})
       }
       if(method==='POST'&&url==='/api/admin/config'){
         const content=settings(await json(req))
@@ -84,10 +132,7 @@ export function ledgerServer({path,adminKey}){
       }
       if(method==='POST'&&url==='/api/admin/users'){
         const data=await json(req)
-        if(typeof data?.token!=='string'||!/^[a-f0-9]{64}$/.test(data.token))invalid(400)
-        const result=db.prepare('INSERT OR IGNORE INTO users(auth) VALUES(?)').run(hash(data.token))
-        if(!result.changes)invalid(409)
-        return reply({id:result.lastInsertRowid})
+        return reply({id:newAccount(data?.token)})
       }
       if(method==='POST'&&url==='/api/admin/status'){
         const data=await json(req)

@@ -242,7 +242,7 @@ dialog:has(.tagEditor){padding-top:0;max-height:calc(100dvh - var(--safe-area-in
 #notice{font-size:13px;padding:9px 12px}
 #notice.nativeOK{background:#e6f1e8;color:#28593f}
 #notice.nativeOK::before{content:"●";font-size:10px;color:#35724e;margin-right:7px}
-#notice button{padding:4px 8px;margin-left:8px;font-size:13px}
+#notice button{padding:4px 7px;margin-left:6px;font-size:12px}
 
 /* 0.2 mobile-first entry controls */
 main[inert] #top,main[inert] #history{visibility:hidden}
@@ -416,7 +416,7 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 .first-step{max-width:28em;margin:auto}
 #cardGroup .none .action{max-width:330px;margin:10px auto 0}
 #results .block,.statement-line{overflow-wrap:anywhere}
-#results .statement-line{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:14px 0}
+.statement-line{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:14px 0}
 .statement-line b{flex:none}
 #difference{font-weight:600;margin-top:6px;color:var(--green)}
 #history .task-link{margin:0 16px 8px;color:#875520}
@@ -443,6 +443,70 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 #history .task-link{margin-block:0;min-height:38px}
 @media(max-width:650px){#history .phead{padding-bottom:6px}#notice{padding:6px 10px;margin:8px 0}.tile .tilevalue{margin-top:7px}}
 @media(max-width:360px){.valuation{font-size:13px}#notice{font-size:12px}}
+.actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions button{min-height:54px;flex-direction:row;font-size:15px;padding:9px 2px}
+.actions .icon{width:20px;height:20px}
+.kind-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.business{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:10px}
+.business-link{display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;gap:4px;padding:12px;color:var(--green);overflow-wrap:anywhere}
+.business-link .icon{grid-area:1/2/4/3;width:15px}
+.business-link small{font-weight:450;grid-column:1}
+.statement-line,.entry b,.kv span:first-child{overflow-wrap:anywhere}
+.kv span:first-child{flex-shrink:1;min-width:0}
+@media(max-width:365px){.actions button{font-size:14px;gap:3px}.business-link{font-size:14px;padding:9px}.business-link .icon{display:none}.business-link{grid-template-columns:1fr}}
+.profile-field{margin-top:10px}
+#supplierPicker .pickhead:only-child{max-height:100%;overflow:auto}
+#supplierPicker .pickhead .bar{flex-wrap:wrap}
+#supplierPicker .pickhead h2{font-size:17px}
+#supplierPicker .pickhead button{flex:none}
+@media(max-width:360px){#supplierPicker .pickhead{padding-inline:12px}#supplierPicker .pickhead .bar{gap:4px}}
+.business-link small{font-variant-numeric:tabular-nums}
+.unpriced{display:block;color:#875520}
+#partyRows .tag{flex:none}
+#partyRows .statement-line{line-height:1.7}
+#partyRows strong{font-size:17px}
+#partyRows .warn{font-size:14px}
+.supplierHeading{flex-wrap:wrap;gap:4px}
+.supplierHeading .sort-cards{font-size:14px;color:var(--green);padding:7px 10px}
+.tile,.order-grip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.order-tools{margin:16px 0;color:var(--muted);font-size:14px}
+.order-row{background:white;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:11px 0;overflow-wrap:anywhere}
+.order-row small{display:block;font-variant-numeric:tabular-nums}
+.order-row button{font-size:15px;min-height:40px;min-width:38px;padding:7px;flex:none}
+.order-grip{touch-action:none;cursor:grab;color:var(--muted);padding:12px 7px;font-size:18px}
+.order-source{opacity:.28}
+.order-target{outline:2px solid var(--green);background:#edf5ed}
+.order-ghost{position:fixed!important;pointer-events:none;z-index:20;opacity:.9;box-shadow:0 6px 25px #18382f35;outline:2px solid #b48641}
+@media(max-width:360px){.supplierHeading .row{gap:5px}.supplierHeading #addVendor{font-size:14px;padding-left:2px}.order-row{gap:4px}.order-row button{min-width:34px}.order-grip{padding:12px 5px}}
+
+/* Native menu launchers. The host presents the choices and owns dismissal. */
+.choice-group{min-width:0}
+.toggle.choice-group,.kind-grid.choice-group{display:block;background:none;padding:0;margin:0;width:100%}
+.scrollchips.choice-group{flex:1}
+.choice-group .choice-trigger{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;min-width:0;min-height:48px;height:auto;width:100%;
+  border:1px solid #dae3dc;border-radius:12px;color:var(--green);background:white;font-size:16px;
+  text-align:left;white-space:normal;line-height:1.4
+}
+.choice-trigger span{flex:none;color:#52675c;font-weight:450}
+.choice-trigger strong{margin-left:auto;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.choice-trigger .icon{transform:rotate(90deg);flex:none;width:17px;height:17px}
+.choice-group .choice-trigger:active{background:#e8f1e9;transform:none}
+.filters.choice-group .choice-trigger{border:0;background:#eff4ef}
+.setting-row{display:flex;align-items:center;gap:16px;cursor:pointer;min-height:48px;color:inherit}
+.setting-row strong{display:block;font-size:17px}
+.setting-row input{flex:none;appearance:auto;margin:0;padding:0;accent-color:var(--green);width:auto;height:auto;min-width:22px;min-height:22px}
+#supplierPicker .picktags select{margin:0;min-height:48px;font-size:16px;width:100%}
+#supplierPicker .picklist{padding-bottom:max(18px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
+#supplierPicker .pickhead:only-child{padding-bottom:max(12px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
+@media(pointer:coarse){
+  .filterBtn,.sort-cards,#addVendor,header button,.dhead button,.foot button,#supplierPicker .pickhead button{min-height:48px;min-width:48px}
+  .supplierHeading{flex-wrap:wrap;gap:2px 6px}
+  #pop:has(.tagEditor) .dhead button{height:48px;width:48px}
+  .filters:not(.choice-group),.scrollchips:not(.choice-group){flex-wrap:wrap}
+  .filters:not(.choice-group) button,.scrollchips .chip{min-height:44px;white-space:normal;max-width:100%}
+  .scrollchips .chip{overflow-wrap:anywhere}
+}
 </style></head><body><header><div class="bar"><div class="row"><svg class="logo" viewBox="0 0 40 40"><path fill="#eccb83" d="M15 6h10l4 11H11zM5 21h11l3 11H1zm19 0h11l4 11H21z"/><path d="M15 6l3 4h9m-22 11 3 4h9m7-4 3 4h9" stroke="#fff3c2" fill="none" stroke-width="1.6"/></svg><h1 class="apptitle">黄金账户</h1></div><div class="row"><button class="compact" id="backup" hidden onclick="manage()">账本管理</button><button class="plain compact" onclick="settings()">设置</button></div></div></header>
 <main inert><div id="bookBar" class="bar bookbar"><div class="toggle" id="bookToggle" aria-label="选择账本"><button id="demoMode" aria-pressed="true" onclick="switchBook(false)">示例账本</button><button id="realMode" aria-pressed="false" onclick="switchBook(true)">本机账本</button></div><small id="hint" class="desktop grow"></small></div><div class="notice" role="alert" id="notice">正在打开本机账本…</div><div id="announcement" role="status"></div><div id="top"></div>
 <section class="panel" id="history"><div class="bar phead"><div class="row"><h2 id="listname">业务流水</h2><small id="count"></small></div><div class="search"><span id="lens"></span><input id="q" autocomplete="off" placeholder="搜索流水" aria-label="搜索单号、往来方" type="search"></div></div><div id="pendingTask"></div><div class="row filters" id="filters"></div><div id="rows"></div></section><footer id="footnote" class="sub">交易、账号与凭证均为虚拟示例，刷新后复原。请勿上传真实回单。</footer></main>
@@ -451,12 +515,15 @@ main[inert] #top,main[inert] #history{visibility:hidden}
   <h2 id="discardTitle">这笔还没保存</h2>
   <p>放弃后，刚填的内容会清空。</p>
   <div class="bar"><button class="primary grow" onclick="$('discardEntry').close()">继续填写</button><button class="warn" onclick="$('discardEntry').close();dlg.close()">放弃这笔</button></div>
-</dialog><dialog id="supplierPicker" aria-label="选择供应商"></dialog><div id="toast" role="status"></div>
+</dialog><dialog id="supplierPicker" aria-label="选择存料卡"></dialog><div id="toast" role="status"></div>
 <script src="native.js"></script>
 <script src="book14.js"></script>
 <script src="date-picker.js"></script>
+<script src="native-menu.js"></script>
 <script src="overview.js"></script>
+<script src="parties.js"></script>
 <script src="views15.js"></script>
+<script src="card-order.js"></script>
 <script src="tags15.js"></script>
 <script src="entry14.js"></script>
 <script src="transfer.js"></script>

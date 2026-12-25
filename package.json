@@ -1,6 +1,6 @@
 {
  "name": "gold-ledger",
- "version": "0.3.0",
+ "version": "0.5.2",
  "private": true,
  "license": "AGPL-3.0-only",
  "description": "黄金账户 · 金料账本与可选云备份",

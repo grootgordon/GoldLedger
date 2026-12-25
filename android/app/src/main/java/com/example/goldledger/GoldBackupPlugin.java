@@ -70,8 +70,8 @@ public class GoldBackupPlugin extends Plugin {
             check(i==expected.length,"Missing schema: "+table);
         }
     }
-    private static final class Counts {boolean emptyState;long accounts,rows,payments,images,voided,netMg,parts;Set<String> assets=new HashSet<>();
-        JSONObject json()throws Exception{return new JSONObject().put("accounts",accounts).put("rows",rows).put("payments",payments).put("images",images).put("voided",voided).put("netMg",netMg);}
+    private static final class Counts {boolean emptyState;long accounts,customers,parties,rows,payments,images,voided,netMg,parts;Set<String> assets=new HashSet<>();
+        JSONObject json()throws Exception{return new JSONObject().put("accounts",accounts).put("customers",customers).put("parties",parties).put("rows",rows).put("payments",payments).put("images",images).put("voided",voided).put("netMg",netMg);}
     }
     private static void imageList(SQLiteDatabase db,JSONArray files,Counts counts)throws Exception{
         for(int i=0;i<files.length();i++){
@@ -108,7 +108,8 @@ public class GoldBackupPlugin extends Plugin {
             columns(db,"journal","seq","reference","day","kind","source_id","target_id","weight_mg","cancelled","document_json");
             columns(db,"evidence","asset","part","payload");
             Counts n=new Counts();
-            Set<Integer> suppliers=new HashSet<>();
+            Set<Integer> suppliers=new HashSet<>(),stock=new HashSet<>(),parties=new HashSet<>();
+            JSONArray legacy=null;
             try(Cursor c=db.rawQuery("SELECT revision,directory_json,opening_json FROM book_state WHERE id=1",null)){
                 if(c.moveToFirst()){
                     check(c.getLong(0)>=1,"Invalid revision");
@@ -137,7 +138,46 @@ public class GoldBackupPlugin extends Plugin {
                             check(archived.get(i) instanceof Integer&&suppliers.contains(id)&&ids.add(id),"Invalid archived supplier");
                         }
                     }
-                    n.accounts=suppliers.size();
+                    if(dir.has("customers")){
+                        JSONArray customers=dir.getJSONArray("customers");
+                        n.customers=customers.length();
+                        for(int i=0;i<customers.length();i++){
+                            JSONObject item=customers.getJSONObject(i);
+                            check(item.get("name") instanceof String&&!item.getString("name").trim().isEmpty()&&item.getString("name").length()<=48&&item.get("archived") instanceof Boolean,"Invalid customer");
+                        }
+                    }
+                    if(dir.has("profiles")){
+                        JSONArray profiles=dir.getJSONArray("profiles");
+                        check(n.customers==0&&profiles.length()==names.length(),"Invalid profiles");
+                        for(int i=0;i<profiles.length();i++){
+                            if(names.isNull(i)){check(profiles.isNull(i),"Deleted profile");continue;}
+                            JSONObject profile=profiles.getJSONObject(i);
+                            String type=profile.getString("type");
+                            check(Arrays.asList("公司","个人","未分类","本店").contains(type)&&profile.get("stock") instanceof Boolean,"Invalid profile");
+                            if(!"本店".equals(type))parties.add(i);
+                            if(profile.getBoolean("stock"))stock.add(i);
+                            else check(opening.getLong(i)==0&&parties.contains(i),"Invalid opening");
+                        }
+                        legacy=dir.getJSONArray("legacyBuyers");
+                        Set<Integer> mapped=new HashSet<>();
+                        for(int i=0;i<legacy.length();i++){
+                            int id=legacy.getInt(i);
+                            check(legacy.get(i) instanceof Integer&&parties.contains(id)&&mapped.add(id),"Invalid old buyer");
+                        }
+                    }else{
+                        stock.addAll(suppliers);
+                        parties.addAll(suppliers);
+                    }
+                    if(dir.has("cardOrder")){
+                        JSONArray order=dir.getJSONArray("cardOrder");
+                        Set<Integer> remaining=new HashSet<>(stock);
+                        for(int i=0;i<order.length();i++){
+                            check(order.get(i) instanceof Integer&&remaining.remove(order.getInt(i)),"Invalid card order");
+                        }
+                        check(remaining.isEmpty()&&legacy!=null,"Missing stock card");
+                    }
+                    n.accounts=stock.size();
+                    n.parties=parties.size()+n.customers;
                 }else{
                     n.emptyState=true;
                     check(scalar(db,"SELECT COUNT(*) FROM journal")==0,"Missing book state");
@@ -147,10 +187,24 @@ public class GoldBackupPlugin extends Plugin {
                 while(c.moveToNext()){
                     JSONObject r=new JSONObject(c.getString(8));long seq=c.getLong(0);int t=c.getInt(3),a=c.getInt(4),b=c.getInt(5);long w=c.getLong(6);boolean voided=!r.optString("voided","").isEmpty();
                     check(seq==n.rows&&r.getLong("i")==seq&&r.getString("id").equals(c.getString(1))&&r.getString("d").equals(c.getString(2))&&r.getInt("t")==t&&r.getInt("a")==a&&r.getInt("b")==b&&r.getLong("w")==w&&c.getInt(7)==(voided?1:0),"Journal mismatch");
-                    check(t>=0&&t<=4&&suppliers.contains(a)&&suppliers.contains(b)&&w>0&&(t!=1||a!=b),"Invalid journal");
+                    check(t>=0&&t<=6&&(t==0?parties:stock).contains(a)&&stock.contains(b)&&w>0&&(t!=1||a!=b),"Invalid journal");
                     imageList(db,r.getJSONArray("files"),n);
-                    JSONArray pays=r.getJSONArray("pays");check(t==0||pays.length()==0,"Invalid payment links");
-                    for(int i=0;i<pays.length();i++){JSONObject p=pays.getJSONObject(i);check(p.getLong("amount")>0,"Invalid payment");imageList(db,p.getJSONArray("files"),n);n.payments++;}
+                    JSONArray pays=r.getJSONArray("pays");check(t==0||t==5||pays.length()==0,"Invalid payment links");
+                    if(t==5){
+                        check(a==b&&r.getLong("total")>0,"Invalid sale");
+                        if(r.has("buyer"))check(legacy!=null&&!r.has("customer")&&r.get("buyer") instanceof Integer&&parties.contains(r.getInt("buyer")),"Invalid buyer");
+                        else check(r.get("customer") instanceof Integer&&r.getInt("customer")>=0&&r.getInt("customer")<(legacy==null?n.customers:legacy.length()),"Invalid old buyer");
+                    }
+                    if(t==6)check(a==b&&!r.getString("note").trim().isEmpty()&&r.isNull("total")&&r.isNull("price"),"Invalid consumption");
+                    long paid=0;
+                    for(int i=0;i<pays.length();i++){
+                        JSONObject p=pays.getJSONObject(i);
+                        check(p.getLong("amount")>0,"Invalid payment");
+                        paid=Math.addExact(paid,p.getLong("amount"));
+                        if(t==5)check(paid<=r.getLong("total"),"Invalid receipt");
+                        imageList(db,p.getJSONArray("files"),n);
+                        n.payments++;
+                    }
                     n.rows++;if(voided)n.voided++;else if(t!=1)n.netMg=Math.addExact(n.netMg,t>=3?-w:w);
                 }
             }
@@ -183,6 +237,9 @@ public class GoldBackupPlugin extends Plugin {
             // Versions through 0.2.2 counted four placeholders even without a book_state row.
             if(counts.emptyState&&m.getLong("accounts")==4)m.put("accounts",0);
             for(String key:new String[]{"accounts","rows","payments","images","voided","netMg"})check(m.getLong(key)==n.getLong(key),"Backup count mismatch");
+            check(m.optLong("customers",0)==counts.customers,"Customer count mismatch");
+            check(!m.has("parties")||m.getLong("parties")==counts.parties,"Party count mismatch");
+            m.put("parties",counts.parties);
             return m;
         }
     }

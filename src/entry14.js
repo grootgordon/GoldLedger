@@ -1,23 +1,24 @@
-// type 5 is an explicit direct delivery path; it still posts one purchase.
+// Direct delivery is a form mode only. It still posts one purchase.
+const DIRECT=7
 let entry
-function create(type=0,source=account,quick=false,weightMg=0){
+function create(type=0,source=account,quick=false,weightMg=0,party=-1){
   if(source>=0&&!activeVendor(source))return
-  if(masked){pop('已隐藏数字','记账前需要显示克重，以便核对余额。',btn('取消','dlg.close()')+btn('显示并记账','masked=false;render();create('+[type,source,quick,weightMg]+')','primary'));return}
+  if(masked){pop('已隐藏数字','记账前需要显示克重，以便核对余额。',btn('取消','dlg.close()')+btn('显示并记账','masked=false;render();create('+[type,source,quick,weightMg,party]+')','primary'));return}
   const ids=vendorIds()
-  if(!ids.length)return editLabels(-1,i=>create(type,i,quick,weightMg))
-  if(ids.length===1&&(type===1||type===5)){
+  if(!ids.length)return editLabels(-1,i=>create(type,i,quick,weightMg,party),party>=0?'建立库存后继续':'新增存料卡',party>=0)
+  if(ids.length===1&&type===1){
     return editLabels(-1,i=>{
       create(type,ids[0],quick,weightMg)
       $('target').value=String(i)
       recalc()
-    },type===1?'添加转入方':'添加实际卖方')
+    },'添加转入方')
   }
   const fixed=source!==-1
   entry={type,source:type===1?-1:source,locked:false,full:false,manual:false}
   const day=currentDay()
-  const headline=fixed||quick?(type===5?'直送采购':'记'+kinds[type]):'记一笔'
+  const headline=fixed||quick?(type===DIRECT?'直送采购':'记'+kinds[type]):'记一笔'
   const dayInput='<label class="entry-day bar full">日期<input id="day" type="date" required min="2000-01-01" max="'+day+'" value="'+day+'"></label>'
-  const category=fixed||quick?'':'<div class="full"><label>业务类型</label><input type="hidden" id="kind" value="'+type+'"><div class="kind-grid" role="group" aria-label="业务类型">'+kinds.map((n,i)=>'<button type="button" class="kind-choice" aria-pressed="'+(i===type)+'" onclick="changeKind('+i+')"><span class="kind-symbol" aria-hidden="true">'+['＋','⇄','↓','↑','◇'][i]+'</span>'+n+'</button>').join('')+'</div></div>'
+  const category=fixed||quick?'':'<div class="full"><label class="kind-title">业务类型</label><input type="hidden" id="kind" value="'+type+'"><div class="kind-grid" role="group" aria-label="业务类型">'+kinds.map((n,i)=>'<button type="button" class="kind-choice" aria-pressed="'+(i===type)+'" onclick="changeKind('+i+')"><span class="kind-symbol" aria-hidden="true">'+['＋','⇄','↓','↑','◇','¥','↗'][i]+'</span>'+n+'</button>').join('')+'</div></div>'
   formOpen(headline,category+(date!==day?'<p class="notice full">正在查看历史余额，这笔默认记在 '+day+'。</p>':'')+
     '<div class="grid full" id="parties"></div>'+
     '<div id="numbers" class="full">'+
@@ -29,6 +30,7 @@ function create(type=0,source=account,quick=false,weightMg=0){
         '<div class="bar wrap"><div id="estimate" aria-live="polite"></div><button id="autoAmount" type="button" onclick="restoreAmount()" hidden>恢复自动计算</button></div>'+
       '</div></div>'+
     '<label class="full" id="exchange">兑换用途<select id="purpose"><option>换首饰</option><option>换金条</option><option>其他兑换</option></select></label>'+
+    '<label class="full" id="useLine">自用用途<select id="usePurpose"><option>店内用料</option><option>加工用料</option><option>样品用料</option><option>其他自用</option></select></label>'+
     '<div class="full" id="effect"></div><div class="full" id="checks"></div>'+
     dayInput+'<label class="full" id="materialLine">料型（选填）<select id="material"><option value="">不区分</option><option>板料</option><option>旧料</option><option>散料</option></select></label><label class="full">备注（选填）<textarea aria-label="备注" id="note" maxlength="80" rows="1" placeholder="如 已按折纯克重结算"></textarea></label><div class="full" id="tip"></div>',
     submitEntry,'cancelEntry()','保存')
@@ -36,6 +38,7 @@ function create(type=0,source=account,quick=false,weightMg=0){
   dlg.classList.add('booking-screen')
   dlg.querySelector('.dhead h2').insertAdjacentHTML('afterend','<div class="entry-context"></div>')
   $('form').classList.add('booking')
+  mountKindChoice()
   attachPad()
   $('amount').onblur=()=>{if(!val('amount')&&entry.manual)restoreAmount()}
   $('numbers').onkeydown=e=>{
@@ -54,11 +57,26 @@ function create(type=0,source=account,quick=false,weightMg=0){
     recalc()
   }
   buildFields(source)
+  if([0,5].includes(type)&&activeParty(party)){
+    if(source<0&&ids.length>1){
+      const stock=type===0&&activeVendor(party)?party:ids.find(i=>!isParty(i))
+      if(stock!=null)$('source').value=stock
+    }
+    $(type===5?'buyer':'seller').value=party
+    entry.partyChosen=true
+    recalc()
+  }
 }
 function cancelEntry(){
   if(writing)return
   if(!['weight','price','amount','note','material'].some(val))return dlg.close()
-  $('discardEntry').showModal()
+  return nativeMenu($('form'),{
+    title:'这笔还没保存',message:'放弃后，刚填的内容会清空。',destructive:true,items:['放弃这笔'],cancel:'继续填写'
+  },()=>dlg.close(),()=>$('discardEntry').showModal())
+}
+function mountKindChoice(){
+  const group=dlg.querySelector('.kind-grid')
+  if(group)mountChoice(group,'业务类型',kinds,entry.type,changeKind)
 }
 function changeKind(i){
   if(entry.type===i)return
@@ -67,6 +85,7 @@ function changeKind(i){
   entry.type=i;entry.full=false;entry.manual=false;$('kind').value=i
   $('weight').value=$('price').value=$('amount').value=$('material').value=''
   dlg.querySelectorAll('.kind-choice').forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+  mountKindChoice()
   buildFields()
 }
 let pickField='',pickTag=-1,pickKeys=new Map()
@@ -86,7 +105,7 @@ function vendorControl(id,title,fixed=false){
 }
 function showVendor(id,i,base){
   const el=$(id+'Btn'),name=el.querySelector('.vendor-name')
-  name.textContent=i===null?'选择供应商':acc[i]
+  name.textContent=i===null?'选择存料卡':acc[i]
   name.classList.toggle('placeholder',i===null)
   el.querySelector('.vendor-balance').textContent=i===null?'':(base[i]<0?'欠料 ':'结存 ')+g(Math.abs(base[i]))+' 克'
 }
@@ -94,46 +113,61 @@ function sourceId(){return entry.source<0?num('source'):entry.source}
 function otherVendor(id){
   return id==='target'?sourceId():$('target')?num('target'):null
 }
+const partyField=id=>id==='buyer'||id==='seller'||entry.type===DIRECT&&id==='target'
 function openSupplier(id){
   closePad()
   pickField=id;pickTag=-1
-  picker.innerHTML='<div class="pickhead"><div class="bar"><h2>'+$(id+'Title').textContent+'</h2>'+btn('＋ 新增','quickVendor()','compact')+''+btn('取消','closeSupplier()','plain compact')+'</div><div class="picksearch">'+icon('search')+'<input id="pickSearch" type="search" autocomplete="off" placeholder="名称、拼音或首字母" aria-label="搜索供应商" oninput="drawSuppliers()"></div><div class="picktags" id="pickTags"></div></div><div class="picklist" id="pickList" role="list"></div>'
+  const party=partyField(id)?'往来方':'存料卡'
+  picker.setAttribute('aria-label','选择'+party)
+  picker.innerHTML='<div class="pickhead"><div class="bar"><h2>'+$(id+'Title').textContent+'</h2>'+btn('＋ 新增','quickVendor()','compact')+''+btn('取消','closeSupplier()','plain compact')+'</div><div class="picksearch">'+icon('search')+'<input id="pickSearch" type="search" autocomplete="off" placeholder="名称、拼音或首字母" aria-label="搜索'+party+'"  oninput="drawSuppliers()"></div><div class="picktags" id="pickTags"></div></div><div class="picklist" id="pickList" role="list"></div>'
   if(!picker.open)picker.showModal();drawSuppliers()
 }
 function quickVendor(){
-  const name=val('pickSearch')
-  picker.innerHTML='<div class="pickhead"><h2>新增供应商</h2>'+field('quickName','供应商名称','text','maxlength="48" autocomplete="off" value="'+esc(name)+'"')+'<div class="error" id="pickError"></div><div class="bar">'+btn('返回','openSupplier(pickField)')+btn('保存并选用','saveQuickVendor()','primary')+'</div></div>'
+  const name=val('pickSearch'),party=partyField(pickField)?'往来方':'存料卡'
+  picker.innerHTML='<div class="pickhead"><h2>新增'+party+'</h2>'+field('quickName',party+'名称','text','maxlength="48" autocomplete="off" value="'+esc(name)+'"')+profileField('未分类',!partyField(pickField),false,'quickType')+'<div class="error" id="pickError"></div><div class="bar">'+btn('返回','openSupplier(pickField)')+btn('保存并选用','saveQuickVendor()','primary')+'</div></div>'
   $('quickName').focus()
 }
 async function saveQuickVendor(){
   if(writing)return
   const name=val('quickName')
   if(!name||name.length>48)return $('pickError').textContent='请填写名称。'
-  if(acc.some(n=>n&&normalized(n)===normalized(name)))return $('pickError').textContent='已有同名供应商，请返回选择或在首页恢复。'
-  const next=structuredClone(directory)
-  const i=next.names.push(name)-1
-  next.links.push([])
+  const error=partyError(name,-1)
+  if(error)return $('pickError').textContent=error
   picker.inert=true
   try{
-    if(!await storeDirectory(next,'新增供应商 '+name))return $('pickError').textContent=$('err').textContent
-    chooseSupplier(i);render()
+    if(!await storeParty(name,val('quickType'),!partyField(pickField)))return $('pickError').textContent=$('err').textContent
+    chooseSupplier(acc.length-1);render()
   }finally{picker.inert=false}
 }
 picker.addEventListener('cancel',e=>{if(writing)e.preventDefault()})
 function closeSupplier(){if(picker.open)picker.close()}
 function changePickTag(k){pickTag=k;drawSuppliers()}
+function drawPickTags(title,labels){
+  const group=$('pickTags')
+  const choices=[[-1,'全部'],...labels.flatMap((v,i)=>v==null?[]:[[i,v]])]
+  if(GoldNative.browser===false){
+    // An unbounded tag list uses the WebView's system picker.
+    group.hidden=choices.length===1
+    group.innerHTML='<select aria-label="'+title+'">'+choices.map(([i,v])=>
+      '<option value="'+i+'" '+(pickTag===i?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
+    group.firstChild.onchange=e=>changePickTag(Number(e.target.value))
+    return
+  }
+  group.innerHTML=choices.map(([k,v])=>'<button type="button" aria-pressed="'+(pickTag===k)+'" onclick="changePickTag('+k+')">'+esc(v)+'</button>').join('')
+}
 function drawSuppliers(){
+  if(partyField(pickField))return drawPartyPicker()
   const q=$('pickSearch').value.trim().toLowerCase().replace(/\s/g,'')
   const exclude=otherVendor(pickField)
   const selected=num(pickField)
   const current=balances(val('day'))
-  const tags=directory.labels.map((v,i)=>v==null?'':'<button type="button" aria-pressed="'+(i===pickTag)+'" onclick="changePickTag('+i+')">'+esc(v)+'</button>').join('')
-  $('pickTags').innerHTML='<button type="button" aria-pressed="'+(pickTag===-1)+'" onclick="changePickTag(-1)">全部</button>'+tags
+  drawPickTags('存料卡标签',directory.labels)
   const ids=vendorIds().filter(i=>{
+    if(entry.type===DIRECT&&pickField==='target'&&!isParty(i))return false
     const name=acc[i],k=pinyinOf(name)
     return i!==exclude&&(pickTag===-1||directory.links[i]?.includes(pickTag))&&(!q||[name.toLowerCase().replace(/\s/g,''),k.full,k.initial].some(x=>x.includes(q)))
   })
-  if(!ids.length){$('pickList').innerHTML='<p class="pickempty">'+(exclude!==null&&vendorIds().length<2?'转存需要两家供应商，请先在首页新增。':'没有匹配的供应商，试试其他关键词。')+'</p>';return}
+  if(!ids.length){$('pickList').innerHTML='<p class="pickempty">'+(exclude!==null&&vendorIds().length<2?'转存需要两张存料卡，请先在首页新增。':'没有匹配的存料卡，试试其他关键词。')+'</p>';return}
   const preferred=[]
   if(!q&&pickTag===-1){
     const pinned=directory.labels.indexOf('常用')
@@ -154,34 +188,46 @@ function drawSuppliers(){
   $('pickList').scrollTop=0
 }
 function chooseSupplier(i){
-  if(!activeVendor(i)||i===otherVendor(pickField))return
+  if(partyField(pickField)){
+    if(!activeParty(i)||entry.type===DIRECT&&i===sourceId())return
+    entry.partyChosen=true
+  }else if(!activeVendor(i)||i===otherVendor(pickField))return
   if(pickField==='source'&&entry.full&&sourceId()!==i){
     $('weight').value='';entry.full=false
   }
+  if(pickField==='source'&&entry.type===0&&!entry.partyChosen)$('seller').value=activeParty(i)?i:''
   $(pickField).value=String(i)
   closeSupplier();recalc()
 }
 function buildFields(initial=-1){
   const {type,source}=entry
-  const title=source<0?['向哪家采购','从哪家转出','存入哪家','从哪家取出','在哪家兑换','直接收料方'][type]:
-    ['采购并存入','从这里转出','存入','取出','兑换','直接收料方'][type]
+  entry.partyChosen=false
+  const title=source<0?['存入哪张卡','转出卡','存入哪张卡','取出卡','兑换扣料卡','从哪张卡扣料','自用扣料卡','直接收料方'][type]:
+    ['采购入库卡','从这里转出','存入','取出','兑换','销售扣料','自用扣料','直接收料方'][type]
   $('form').classList.toggle('transfer',type===1)
   $('outgoing').innerHTML=''
   $('parties').innerHTML=type===1?vendorControl('target','转入方'):
-    vendorControl('source',title,source>=0)+(type===5?vendorControl('target','实际卖方'):'')
+    vendorControl('source',title,source>=0)+(type===DIRECT?vendorControl('target','实际卖方'):'')
+  if(type===5)$('parties').insertAdjacentHTML('beforeend',vendorControl('buyer','卖给谁 · 买方'))
+  if(type===0)$('parties').insertAdjacentHTML('beforeend',vendorControl('seller','向谁买料 · 卖方'))
   if(type===1){
     $('outgoing').innerHTML=vendorControl('source','转出方')
     if(initial>=0)$('source').value=String(initial)
   }
   if(type!==1&&source<0&&vendorIds().length===1)$('source').value=String(vendorIds()[0])
+  if(type===0&&activeParty(sourceId()))$('seller').value=sourceId()
   $('weightLabel').textContent=type===4?'实际扣料':type===1?'转存克重':'克重'
-  $('prices').hidden=type!==0&&type!==5
+  $('prices').hidden=![0,5,DIRECT].includes(type)
+  $('amount').required=type===5
+  $('useLine').hidden=type!==6
+  $('form').querySelector('[for=price]').textContent=type===5?'销售单价':'单价'
+  $('form').querySelector('[for=amount]').textContent=type===5?'应收金额':'总金额'
   $('weight').enterKeyHint=$('prices').hidden?'done':'next'
   $('price').disabled=$('amount').disabled=$('prices').hidden
   $('exchange').hidden=type!==4
   $('materialLine').hidden=$('prices').hidden
-  $('tip').textContent=['买入的黄金记在这家。打款和图片可稍后补。','两家只记一笔，总克重不变。这里只记账。','仅记账外已有的黄金。从其他家转来请用转存。','提走实物后扣减这家的结存。','只记实际扣掉的黄金，不含工费。','仅用于卖方未挂账、直接交给收料方的采购。'][type]
-  dlg.querySelector('[form="form"]').textContent='保存'+(type===5?'直送采购':kinds[type])
+  $('tip').textContent=['向个人回收或向公司采购都在这里记。只增加所选存料卡的结存。带回店内请选择本店库存。','两家只记一笔，总克重不变。这里只记账。','仅记账外已有的黄金。从其他家转来请用转存。','提走实物后扣减这家的结存。','只记实际扣掉的黄金，不含工费。','从所选账户扣料。应收必填，保存后登记实收，请勿重复记取出。','自用会减少全账结存，不产生销售额。仅更换存放地点请用转存。','仅用于卖方未挂账、直接交给收料方的采购。'][type]
+  dlg.querySelector('[form="form"]').textContent='保存'+(type===DIRECT?'直送采购':kinds[type])
   recalc()
 }
 function fillAll(){
@@ -194,11 +240,19 @@ function fillAll(){
 function draftRow(){
   const n=sourceId(),other=$('target')?num('target'):null,t=entry.type
   const w=Math.round(num('weight')*1000)
-  if(!val('day')||n===null||!activeVendor(n)||!Number.isSafeInteger(w)||w<=0||([1,5].includes(t)&&(other===null||other===n||!activeVendor(other))))return null
-  const note=t===4?[val('purpose'),val('note')].filter(Boolean).join(' · '):val('note')
-  const r=buildRow(t===5?0:t,val('day'),t===5?other:n,t===1?other:n,w,note,$('prices').hidden?null:num('price'),!$('prices').hidden&&val('amount')?Math.round(num('amount')*100):null)
-  if((t===0||t===5)&&$('material')?.value)r.material=val('material')
-  if(t===5)r.direct=true
+  if(!val('day')||n===null||!activeVendor(n)||!Number.isSafeInteger(w)||w<=0||(t===1&&(!activeVendor(other)||other===n)))return null
+  const note=t===4||t===6?[val(t===4?'purpose':'usePurpose'),val('note')].filter(Boolean).join(' · '):val('note')
+  const r=buildRow(t===DIRECT?0:t,val('day'),t===DIRECT?other:n,t===1?other:n,w,note,$('prices').hidden?null:num('price'),!$('prices').hidden&&val('amount')?Math.round(num('amount')*100):null)
+  if(t===5){
+    r.buyer=num('buyer')
+    if(!activeParty(r.buyer)||!r.total)return null
+  }
+  if(t===0){
+    r.a=num('seller')
+    if(!activeParty(r.a))return null
+  }
+  if((t===0||t===5||t===DIRECT)&&$('material')?.value)r.material=val('material')
+  if(t===DIRECT){if(!activeParty(other)||other===n)return null;r.direct=true}
   return r
 }
 // Multiply milligrams by 1/10000 yuan per gram, then round half up once to cents.
@@ -231,12 +285,18 @@ function recalc(){
   const invalid=$('numbers').querySelector('.amount-line input:enabled:invalid')
   const r=invalid?null:draftRow()
   showVendor('source',a,base)
+  if(entry.type===5||entry.type===0){
+    const id=entry.type===5?'buyer':'seller',i=num(id),name=$(id+'Btn').querySelector('.vendor-name')
+    name.textContent=acc[i]||'选择或新增往来方'
+    name.classList.toggle('placeholder',i===null)
+  }
   const target=$('target')?num('target'):null
-  if($('target'))showVendor('target',target,base)
+  if(entry.type===DIRECT)$('targetBtn').querySelector('.vendor-name').textContent=acc[target]||'选择或新增往来方'
+  else if($('target'))showVendor('target',target,base)
   const context=dlg.querySelector('.entry-context')
   const vendor=i=>'<span>'+displayName(i)+'</span>'
   context.innerHTML=a===null?'':target===null?vendor(a):
-    entry.type===5?vendor(target)+' → '+vendor(a):vendor(a)+' → '+vendor(target)
+    entry.type===DIRECT?vendor(target)+' → '+vendor(a):vendor(a)+' → '+vendor(target)
   $('err').textContent=''
   const enteringZero=invalid&&invalid===document.activeElement&&/^0\.?$/.test(invalid.value)
   $('numericHint').textContent=invalid?.validity.customError&&!enteringZero?invalid.validationMessage:''
@@ -259,16 +319,18 @@ function recalc(){
       if(after<0&&after<before)warnings.push('保存后我方欠'+acc[i]+' '+g(-after)+' 克，确认记账。')
     }
     html+=kv('全账净结存',g(total+net)+' 克'+(net===0?' · 不变':''))
+    if(r.t===0)html+=kv('卖方',acc[r.a])+kv('本单应付',money(r.total))
+    if(r.t===5)html+=kv('买方',acc[buyerOf(r)])+kv('本单应收',money(r.total))
     if(r.d!==currentDay()){
       const cur=balances(currentDay())
       html+='<p class="note">补记后今日结存 · '+ids.map(i=>displayName(i)+' '+g(cur[i]+diff(r,i))+' 克').join('，')+'</p>'
       for(const i of ids)if(cur[i]+diff(r,i)<0&&diff(r,i)<0&&base[i]+diff(r,i)>=0)warnings.push('本次补记会导致今天欠料或增加欠料，确认继续。')
     }
     $('effect').innerHTML=html+'</div>'
-    const dup=data.find(x=>!x.voided&&x.t===r.t&&x.d===r.d&&x.w===r.w&&x.a===r.a&&x.b===r.b)
+    const dup=data.find(x=>!x.voided&&x.t===r.t&&x.d===r.d&&x.w===r.w&&x.a===r.a&&x.b===r.b&&tradeParty(x)===tradeParty(r))
     if(dup)warnings.push('已有同日、同方向、同重量的单据 '+dup.id+'，确认这是另一笔。')
   }
-  if(entry.type===5)warnings.push('卖方没有记存料，这笔业务没有另记采购或转存。')
+  if(entry.type===DIRECT)warnings.push('卖方没有记存料，这笔业务没有另记采购或转存。')
   const key=JSON.stringify(warnings)
   if($('checks').dataset.key!==key){
     $('checks').dataset.key=key
@@ -279,10 +341,12 @@ async function submitEntry(){
   if(writing||entry.locked)return
   if(entry.type===1&&num('target')===null)return openSupplier('target')
   if(sourceId()===null)return openSupplier('source')
+  if(entry.type===5&&num('buyer')===null)return openSupplier('buyer')
+  if(entry.type===0&&num('seller')===null)return openSupplier('seller')
   if($('target')&&num('target')===null)return openSupplier('target')
   if(!$('form').reportValidity())return
   const r=draftRow()
-  if(!r||r.t===0&&!r.direct&&r.a!==r.b)return fail('请检查供应商、方向和克重。')
+  if(!r)return fail('请检查往来方、存料卡和克重。')
   entry.locked=true
   r.logs.push([operatorName,now(),'登记'+(r.direct?'直送采购':kinds[r.t])+' '+g(r.w)+' 克'])
   if(!await commit(r)){entry.locked=false;return}
@@ -317,12 +381,14 @@ function savedEntry(r){
   const ids=transfer?[r.a,r.b]:[r.b]
   const name=r.direct?'直送采购':kinds[r.t]
   const result='<div class="receipt"><div class="summary"><h2>'+subject(r)+'</h2><b>'+g(r.w)+' 克</b>'+
+    (r.t===5?kv('应收金额',money(r.total)):'')+
     (buy&&r.total!=null?kv('总金额',money(r.total)):'')+
     '<h3>今日结存</h3>'+ids.map(i=>kv(acc[i],g(b[i])+' 克')).join('')+
     (transfer?'<p>两家都已更新，总克重不变。</p>':'')+'</div>'+
     '<p class="note">'+r.d+' · '+r.id+' · '+(local?'本机账本':'示例账本，刷新后重置')+'</p>'+
     (transfer?btn('继续转存','create(1,'+r.a+',true)','action'):'')+
     (buy?btn('转存这笔黄金','create(1,'+r.b+',true,'+r.w+')','action'):'')+
+    (r.t===5?btn('登记收款','receiptPayment('+r.i+')','action primary'):'')+
     (buy?btn('添加打款记录','payment('+r.i+')','action'):'')+
     btn(icon('pic')+' 添加单据照片','attach('+r.i+',-1)','action')+'</div>'
   pop(name+'已记好',result,btn('查看详情','detail('+r.i+')')+btn('完成','dlg.close()','primary grow'))
@@ -379,7 +445,7 @@ function attachPad(){
   }
   box.addEventListener('focusin',activate)
   box.onclick=activate
-  const usePad=window.matchMedia?.('(pointer: coarse) and (min-height: 540px)').matches
+  const usePad=GoldNative.browser!==false&&window.matchMedia?.('(pointer: coarse) and (min-height: 540px)').matches
   for(const input of box.querySelectorAll('.amount-line input')){
     input.inputMode=usePad?'none':'decimal'
     const clear=document.createElement('button')

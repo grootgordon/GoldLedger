@@ -5,6 +5,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState){
         registerPlugin(GoldBackupPlugin.class);
         registerPlugin(GoldDatePickerPlugin.class);
+        registerPlugin(GoldChoicesPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

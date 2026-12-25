@@ -85,3 +85,6 @@ export async function savePortable(bytes){
   const {uri}=await Filesystem.getUri(target)
   await Share.share({files:[uri],title:'保存黄金账户便携备份'})
 }
+
+const choices=registerPlugin('GoldChoices')
+export const choose=!browser&&Capacitor.isPluginAvailable('GoldChoices')?options=>choices.show(options):null

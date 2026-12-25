@@ -38,6 +38,7 @@ export async function browserStore(){
     async read(){
       const book=await transact('readonly',value=>value)
       if(!book)return null
+      validateBook(book)
       const {images,...snap}=book
       cache=images
       return snap
