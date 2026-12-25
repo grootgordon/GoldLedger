@@ -1,0 +1,102 @@
+// One book, one writer. The row document includes its payments and the operation log.
+// The numeric columns support inspections in SQLite without decoding those documents.
+export const ddl = `
+CREATE TABLE IF NOT EXISTS book_state (
+ id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, directory_json TEXT NOT NULL, opening_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal (
+ seq INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE, day TEXT NOT NULL,
+ kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 4), source_id INTEGER NOT NULL,
+ target_id INTEGER NOT NULL, weight_mg INTEGER NOT NULL CHECK(weight_mg>0),
+ cancelled INTEGER NOT NULL DEFAULT 0, document_json TEXT NOT NULL,
+ CHECK(kind<>1 OR source_id<>target_id)
+);
+CREATE INDEX IF NOT EXISTS journal_day ON journal(day,seq);
+CREATE TABLE IF NOT EXISTS evidence (
+ asset TEXT NOT NULL, part INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(asset,part)
+);
+`
+const files = r=>[...r.files,...r.pays.flatMap(p=>p.files)]
+const PART=192*1024
+const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+export class BookStore {
+  constructor(connection){this.db=connection}
+  async init(){await this.db.execute(ddl)}
+  async read(){
+    const state=(await this.db.query('SELECT revision,directory_json,opening_json FROM book_state WHERE id=1')).values?.[0]
+    const rows=[]
+    for(;;){
+      const page=(await this.db.query('SELECT document_json FROM journal WHERE seq>=? ORDER BY seq LIMIT 128',[rows.length])).values||[]
+      for(const x of page){
+        const r=JSON.parse(x.document_json)
+        if(r.i!==rows.length)throw Error('sequence')
+        rows.push(r)
+      }
+      if(page.length<128)break
+    }
+    if(!state){if(rows.length)throw Error('state');return null}
+    return {revision:state.revision,opening:JSON.parse(state.opening_json),directory:JSON.parse(state.directory_json),rows}
+  }
+  async getImage(file){
+    if(!/^[0-9a-f]{32}$/.test(file.asset)||!Number.isInteger(file.parts)||file.parts<1||file.parts>72)throw Error('asset')
+    const buf=[]
+    for(let i=0;i<file.parts;i+=4){
+      const chunk=(await this.db.query('SELECT part,payload FROM evidence WHERE asset=? AND part>=? ORDER BY part LIMIT 4',[file.asset,i])).values||[]
+      for(const x of chunk){
+        if(x.part!==buf.length)throw Error('missing part')
+        buf.push(x.payload)
+      }
+    }
+    const bytes=buf.join('')
+    if(buf.length!==file.parts||bytes.length!==file.chars||!/^data:image\/(png|jpeg|webp);base64,/.test(bytes))throw Error('invalid image')
+    return bytes
+  }
+  async write(rows,opening,directory,revision,encode){
+    const db=this.db
+    const saved=[]
+    await db.beginTransaction()
+    try{
+      const current=(await db.query('SELECT revision FROM book_state WHERE id=1')).values?.[0]
+      if((current?.revision??0)!==revision)throw Error('conflict')
+      for(const r of rows){
+        const doc=structuredClone(r)
+        const original=files(r), objects=files(doc)
+        for(const [j,file] of objects.entries()){
+          delete file.url
+          if(file.blob){
+            const bytes=await encode(file.blob)
+            if(!/^data:image\/(png|jpeg|webp);base64,/.test(bytes)||bytes.length>14000000)throw Error('image format')
+            file.asset=key()
+            file.chars=bytes.length
+            file.parts=Math.ceil(bytes.length/PART)
+            for(let n=0;n<file.parts;n++){
+              await db.run('INSERT INTO evidence(asset,part,payload) VALUES (?,?,?)',[file.asset,n,bytes.slice(n*PART,(n+1)*PART)],false)
+            }
+            delete file.blob
+            saved.push([original[j],file])
+          }else if(!file.asset)throw Error('missing image')
+        }
+        const old=(await db.query('SELECT reference FROM journal WHERE seq=?',[r.i])).values?.[0]
+        const docText=JSON.stringify(doc)
+        if(old){
+          if(old.reference!==r.id)throw Error('identity')
+          await db.run('UPDATE journal SET cancelled=?,document_json=? WHERE seq=?',[r.voided?1:0,docText,r.i],false)
+        }else{
+          await db.run('INSERT INTO journal(seq,reference,day,kind,source_id,target_id,weight_mg,cancelled,document_json) VALUES(?,?,?,?,?,?,?,?,?)',
+            [r.i,r.id,r.d,r.t,r.a,r.b,r.w,r.voided?1:0,docText],false)
+        }
+      }
+      await db.run('INSERT OR REPLACE INTO book_state(id,revision,directory_json,opening_json) VALUES(1,?,?,?)',
+        [revision+1,JSON.stringify(directory),JSON.stringify(opening)],false)
+      await db.commitTransaction()
+    }catch(e){
+      try{await db.rollbackTransaction()}catch{}
+      throw e
+    }
+    for(const [dest,src] of saved){
+      if(dest.url)URL.revokeObjectURL(dest.url)
+      delete dest.blob;delete dest.url
+      Object.assign(dest,src)
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "appId":"com.example.goldledger",
+  "appName":"黄金账户",
+  "webDir":"www",
+  "loggingBehavior":"none",
+  "android":{"allowMixedContent":false, "webContentsDebuggingEnabled":false},
+  "ios":{"contentInset":"never"},
+  "plugins":{"CapacitorSQLite":{"iosDatabaseLocation":"Library/CapacitorDatabase","iosIsEncryption":false,"androidIsEncryption":false}}
+}

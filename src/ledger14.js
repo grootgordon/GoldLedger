@@ -1,0 +1,192 @@
+// Native persistence. The demo stays in memory and is never written to the book.
+const today=()=>now().slice(0,10)
+const attachments=r=>[...r.files,...r.pays.flatMap(p=>p.files)]
+const copyRow=i=>structuredClone(data[i])
+async function loadImages(){
+  const list=dlg.querySelectorAll('img[data-pic]')
+  for(const img of list){
+    if(!img.isConnected||!dlg.open)return
+    const [i,j,k]=img.dataset.pic.split(',').map(Number)
+    const f=(j===-1?data[i].files:data[i].pays[j].files)[k]
+    try{ const store=await GoldNative.open();const bytes=await store.getImage(f)
+      if(img.isConnected&&dlg.open)img.src=bytes
+    }catch{img.alt='图片读取失败'}
+  }
+}
+async function readBook(){
+  const store=await GoldNative.open(),snap=await store.read()
+  const directory=readDirectory(snap?.directory?.names||[],snap?.directory)
+  const opening=snap?.opening||directory.names.map(()=>0)
+  valid(opening.length===directory.names.length&&opening.every(Number.isSafeInteger))
+  valid(opening.every((n,i)=>directory.names[i]!==null||n===0))
+  const rows=snap?.rows||[]
+  valid(rows.every((r,i)=>r.i===i&&[r.a,r.b].every(n=>Number.isInteger(n)&&n>=0&&!!directory.names[n])))
+  return {rows,opening,directory,revision:snap?.revision||0}
+}
+async function switchBook(useLocal){
+  if(switching||writing||local===useLocal||(!useLocal&&!demoEnabled))return
+  switching=true
+  document.querySelector('main').inert=true
+  $('notice').textContent=''
+  try{
+    const snap=useLocal?await readBook():null
+    const rows=useLocal?snap.rows:demo
+    if(local)for(const r of data)for(const f of attachments(r))URL.revokeObjectURL(f.url)
+    directory=snap?.directory||demoDirectory;acc=directory.names
+    selection=[];nameQuery='';staged=[];homeScroll=0
+    local=useLocal;data=rows;revision=snap?.revision||0;opening=snap?.opening||zero()
+    date=local?today():'2026-12-24'
+    $('notice').className='notice'+(local?' nativeOK':'')
+    $('notice').textContent=local?'离线账本 · 仅存本机，请定期备份':'示例账本 · 刷新后重置，不保存到本机'
+    reset();render()
+  }catch{
+    $('notice').className='notice'
+    $('notice').innerHTML='本机账本未打开。当前仅可试用示例，请勿录入真实资料。'+btn('重试','switchBook(true)')
+  }finally{document.querySelector('main').inert=false;switching=false}
+}
+// Check the revision and commit both metadata and record changes in one transaction.
+async function writeBook(rows,balances,dir){
+  const store=await GoldNative.open()
+  await store.write(rows,balances,dir,revision,encoded)
+}
+function fail(message){
+  let el=$('err')
+  if(!el){el=document.createElement('div');el.className='error';el.id='err';dlg.querySelector('.inside').prepend(el)}
+  el.textContent=message
+  el.scrollIntoView({block:'center'})
+}
+async function persist(rows,balances,dir=directory){
+  if(writing||!local)return false
+  writing=true;dlg.inert=true
+  try{
+    await writeBook(rows,balances,dir)
+    revision++;opening=balances;directory=dir;acc=dir.names
+    return true
+  }catch(error){
+    fail(error?.message==='conflict'?'没有保存。账本已更新，请先记下当前输入并重启应用。':'本机写入失败，未保存。请检查手机剩余空间，备份后再试。')
+    return false
+  }finally{writing=false;dlg.inert=false}
+}
+dlg.addEventListener('cancel',e=>{if(writing||exporting)e.preventDefault()})
+async function commit(r){
+  if(local&&!await persist([r],opening))return false
+  data[r.i]=r
+  return true
+}
+function settings(){
+  pop('设置','<div class="summary"><h3>黄金账户 · 0.2.3</h3><p class="sub">单机离线账本</p></div>'+
+    '<div class="block"><div class="bar"><div><h3>显示示例账本</h3><p class="sub">仅演示操作，不写入真实账本。</p></div><label class="row"><input type="checkbox" id="demoSetting" '+(demoEnabled?'checked':'')+' onchange="toggleDemo(this.checked)" aria-label="显示示例账本"></label></div></div>'+
+    '<div class="block">'+(local?btn('本机账本管理','manage()','action'):'')+btn('使用说明','guide()','action')+'</div>',btn('完成','dlg.close()','primary grow'))
+}
+async function toggleDemo(enabled){
+  if(writing||switching)return
+  if(!enabled&&!local){await switchBook(true);if(!local){$('demoSetting').checked=true;return}}
+  demoEnabled=enabled;try{localStorage.setItem('gold-demo-visible',enabled?'1':'0')}catch{}
+  render();toast(enabled?'已显示示例账本':'已隐藏示例账本')
+}
+function manage(){
+  if(!local)return
+  const n=data.reduce((total,r)=>total+totalFiles(r),0)
+  pop('本机账本管理',
+    '<div class="summary"><h3>本机账本 · '+data.length+' 笔流水 · '+n+' 张图片</h3><p class="note">本机 SQLite · 无多人同步。数据库和导出文件均未单独加密，手机解锁后可查看。</p></div>'+
+    (unusedExamples().length?btn('清理未使用的示例供应商','confirmCleanExamples()','action'):'')+
+    '<div class="block"><h3>期初结存</h3>'+acc.map((a,i)=>a?kv(a+(activeVendor(i)?'':'（已停用）'),grams(opening[i])+' 克'):'').join('')+
+    (data.length?'<p class="note">已有流水，期初已锁定。错单可从详情中注明原因后作废，再按正确数据重记。</p>':!vendorIds().length?'<p class="note">请先新增供应商。</p>':btn('设置期初','startBalance()','action'))+'</div>'+
+    '<div class="block"><h3>备份与恢复</h3><p>完整备份包含 SQLite 账本、原始图片、作废记录及校验清单。备份文件未加密，请保存到安全位置。</p>'+
+    btn('备份账本','backupFile()','action primary')+
+    btn('恢复账本','loadBackup()','action')+
+    '<div class="error" id="err" role="alert"></div><div id="bstate" class="note" role="status"></div></div>'+
+    '<div class="notice">卸载或清除应用数据会丢失本机账本。请定期导出并核实备份，不要将这里作为唯一账本。建议只记账号尾号，图片先遮挡无关敏感信息。</div>',btn('返回账本','dlg.close()','primary grow'))
+}
+function startBalance(){
+  if(!local||data.length||!vendorIds().length)return
+  formOpen('设置期初结存','<div class="summary full">填写开始记账前各家的结存。存料填正数，欠料填负数，单位为克。期初不计采购，记第一笔后锁定。</div>'+
+    vendorIds().map(i=>field('op'+i,displayName(i),'number','step=".001" min="-99999999" max="99999999" required value="'+opening[i]/1000+'"')).join(''),
+    async()=>{const balances=opening.map((n,i)=>activeVendor(i)?Math.round(num('op'+i)*1000):n)
+      if(await persist([],balances)){reset();render();dlg.close();toast('期初已保存到本机')}},'dlg.close()','保存期初')
+}
+function voidForm(i){
+  if(!local||data[i].voided)return
+  const r=copyRow(i)
+  formOpen('作废单据','<div class="notice full">'+r.id+' · '+subject(r)+' · '+g(r.w)+' 克<br>作废后撤销本单对结存的影响，原单、打款记录和图片将保留。此操作不可撤销，不发生任何实际退款。</div><label class="full">作废原因<textarea id="why" maxlength="100" required></textarea></label>',async()=>{
+    if(!local)return
+    if(!val('why'))return fail('请填写原因。')
+    r.voided=val('why');r.logs.unshift([operatorName,now(),'作废单据 · '+r.voided])
+    if(await commit(r)){render();detail(i,'单据已作废，结存已重算。')}
+  },'detail('+i+')','确认作废')
+}
+const encoded=blob=>new Promise((ok,no)=>{
+  const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(blob)
+})
+let exporting=false,pendingRestore=false
+dlg.addEventListener('close',()=>{if(pendingRestore&&!writing){pendingRestore=false;GoldNative.discardBackup().catch(()=>{})}})
+async function backupFile(){
+  if(!local||writing||exporting)return
+  exporting=true;dlg.inert=true
+  const status=$('bstate')
+  try{
+    status.textContent='正在整理 SQLite 快照与原图，请稍候…'
+    const result=await GoldNative.saveBackup()
+    status.textContent=result.cancelled?'已取消备份。':result.verified?'备份已保存并通过读回校验。':'备份未确认完成。'
+  }catch(e){status.textContent='备份未完成：'+(e?.message||'请检查剩余空间。')}
+  finally{exporting=false;dlg.inert=false}
+}
+function valid(v){if(!v)throw new Error('invalid')}
+function integer(v,max=99999999000){return Number.isSafeInteger(v)&&Math.abs(v)<=max}
+async function cancelRestore(){
+  pendingRestore=false;await GoldNative.discardBackup().catch(()=>{});manage()
+}
+async function loadBackup(){
+  if(!local||writing||exporting)return
+  exporting=true;dlg.inert=true
+  const status=$('bstate')
+  let pack
+  try{
+    status.textContent='请选择 .goldbackup 文件…'
+    pack=await GoldNative.pickBackup()
+    if(pack.cancelled){status.textContent='已取消恢复。';return}
+    status.textContent='文件已通过完整性与原图校验。'
+  }catch(e){status.textContent='未恢复，原账本未改动：'+(e?.message||'文件校验失败。');return}
+  finally{exporting=false;dlg.inert=false}
+  if(!dlg.open){await GoldNative.discardBackup().catch(()=>{});return}
+  pendingRestore=true
+  formOpen('确认恢复账本','<div class="summary full"><h3>备份预览</h3>'+kv('备份时间',pack.created)+kv('供应商',pack.accounts+' 家')+kv('流水',pack.rows+' 笔')+kv('打款记录',pack.payments+' 笔')+kv('原始图片',pack.images+' 张')+kv('作废记录',pack.voided+' 笔')+kv('全账净结存',g(pack.netMg)+' 克')+'</div><div class="notice full">恢复后将整体替换当前账本，不会合并。系统会保留替换前的本机快照，失败自动回退。建议提前把当前账本另行备份。</div><label class="notice accept full"><input type="checkbox" required><span>我确认用此备份替换当前本机账本。</span></label>',async()=>{
+    if(!local||writing||exporting)return
+    writing=true;dlg.inert=true
+    try{
+      const snap=await GoldNative.restoreBackup(readBook)
+      data=snap.rows;directory=snap.directory;acc=directory.names;opening=snap.opening;revision=snap.revision
+      date=today();selection=[];nameQuery='';reset();render();pendingRestore=false;dlg.close();toast('恢复成功，原账本快照已保留')
+    }catch(e){fail(e?.message||'恢复失败，请勿卸载。')}
+    finally{writing=false;dlg.inert=false}
+  },'cancelRestore()','确认替换并恢复')
+}
+function readDirectory(names,dir){
+  valid(Array.isArray(names))
+  const existing=names.filter(n=>n!==null)
+  valid(existing.every(n=>typeof n==='string'&&n.trim()&&n.length<=48)&&new Set(existing).size===existing.length)
+  if(!dir){valid(!names.length);return {names:[],labels:[],links:[],log:[],archived:[]}}
+  const archived=dir.archived===undefined?[]:dir.archived
+  valid(Array.isArray(archived)&&new Set(archived).size===archived.length&&archived.every(i=>Number.isInteger(i)&&!!names[i]))
+  valid(JSON.stringify(names)===JSON.stringify(dir.names))
+  valid(Array.isArray(dir.labels)&&dir.labels.every(t=>t===null||(typeof t==='string'&&t.trim()&&t.length<=32)))
+  const active=dir.labels.filter(Boolean)
+  valid(new Set(active).size===active.length)
+  valid(Array.isArray(dir.links)&&dir.links.length===names.length&&dir.links.every(list=>Array.isArray(list)&&new Set(list).size===list.length&&list.every(k=>Number.isInteger(k)&&!!dir.labels[k])))
+  valid(Array.isArray(dir.log)&&dir.log.every(v=>typeof v==='string'))
+  valid(dir.links.every((list,i)=>names[i]!==null||!list.length))
+  return {names:names.slice(),labels:dir.labels,links:dir.links,log:dir.log,archived}
+}
+$('lens').innerHTML=icon('search')
+$('q').oninput=list
+window.handleLedgerBack=()=>{
+  if(writing||switching||exporting)return true
+  if($('discardEntry').open){$('discardEntry').close();return true}
+  if(picker.open){closeSupplier();return true}
+  if(dlg.open&&dlg.classList.contains('booking-screen')){if(!closePad())cancelEntry();return true}
+  if(dlg.open){dlg.close();return true}
+  if(account>=0){showAccount(-1);return true}
+  return false
+}
+render()
+switchBook(true)
