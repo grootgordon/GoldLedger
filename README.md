@@ -2,7 +2,7 @@
 
 **给珠宝店老板用的离线黄金账本。** 每家供应商一张卡，打开就能看见黄金存在哪家、各有多少克。
 
-向甲金行买了 **100 克**，每克 **800 元**，再转 **30 克** 到乙金行。填好克重和单价，账本就算出 **80,000 元**。转存只记一笔，甲金行剩 **70 克**，乙金行有 **30 克**，合计仍是 **100 克**。
+向甲金行买 **100 克**，每克 **800 元**，账本自动算出 **80,000 元**。再转 **30 克** 到乙金行，只记一笔，两家结存一起更新。甲金行剩 **70 克**，乙金行有 **30 克**，合计仍是 **100 克**。
 
 <p align="center">
   <a href="docs/android/gold-purchase.png"><img src="docs/android/gold-purchase.png" width="260" alt="记采购，输入克重和单价，自动算出 80,000 元"></a>
@@ -10,7 +10,7 @@
   <a href="docs/android/gold-balance.png"><img src="docs/android/gold-balance.png" width="260" alt="核对结存，甲金行 70 克，乙金行 30 克，合计 100 克"></a>
 </p>
 
-*Android 版界面预览，使用模拟数据和触屏模拟。点图片可放大。*
+*Android 14 模拟器截图，使用虚构账本。点图可放大。* [查看小屏键盘和记账细节](docs/android/README.md)
 
 [试记一笔](#试记一笔) · [构建 Android 版](#构建-android-版) · [隐私说明](PRIVACY.md) · [更新记录](CHANGELOG.md) · [AGPL-3.0](LICENSE)
 
@@ -42,7 +42,7 @@ bash scripts/android-debug.sh
 
 脚本会安装依赖、运行测试、同步 Capacitor 并构建调试包。产物在 `android/app/build/outputs/apk/debug/app-debug.apk`。连接测试手机后可执行 `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`。
 
-也可以 Fork 后，在自己的仓库里打开 [Actions](https://github.com/grootgordon/GoldLedger/actions/workflows/mobile.yml)，手动运行 **Offline ledger builds**，在该次运行的 Artifacts 里下载 `Android-debug`。调试包的应用 ID 是 `com.example.goldledger.testv2`。覆盖安装需要相同签名，签名不符时请保留旧应用并先备份。
+也可以 Fork 后，在自己的仓库里打开 Actions，手动运行 [Offline ledger builds](.github/workflows/mobile.yml)，在该次运行的 Artifacts 里下载 `Android-debug`。调试包的应用 ID 是 `com.example.goldledger.testv2`。覆盖安装需要相同签名，签名不符时请保留旧应用并先备份。
 
 ## 参与开发
 
