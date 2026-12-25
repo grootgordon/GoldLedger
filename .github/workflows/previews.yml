@@ -8,13 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -22,6 +22,24 @@ jobs:
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Start an empty Android 14 emulator
+        run: |
+          sudo chown "$(id -u)" /dev/kvm
+          image='system-images;android-34;default;x86_64'
+          sdkmanager 'emulator' "$image" > "$RUNNER_TEMP/sdkmanager.log"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name preview --package "$image" --path "$ANDROID_AVD_HOME/preview.avd"
+          if [[ ! -f "$ANDROID_AVD_HOME/preview.ini" ]]; then
+            test -f "$ANDROID_AVD_HOME/preview.avd/config.ini"
+            printf 'path=%s/preview.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/preview.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx preview
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" @preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          sleep 5
+          kill -0 "$pid" || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Build the app and the Android UI test
         run: |
           npm ci
@@ -30,15 +48,10 @@ jobs:
           ./node_modules/.bin/cap sync android
           cd android
           ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Start an empty Android 14 emulator
+      - name: Wait for Android
         run: |
-          sudo chown "$(id -u)" /dev/kvm
-          image='system-images;android-34;default;x86_64'
-          sdkmanager 'emulator' "$image" > "$RUNNER_TEMP/sdkmanager.log"
-          echo no | avdmanager create avd -n preview -k "$image"
-          "$ANDROID_HOME/emulator/emulator" @preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 180 adb wait-for-device || { tail "$RUNNER_TEMP/emulator.log"; exit 1; }
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          timeout 60 adb wait-for-device || { tail "$RUNNER_TEMP/emulator.log"; exit 1; }
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done' || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
