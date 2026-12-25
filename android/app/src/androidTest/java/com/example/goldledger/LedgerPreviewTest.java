@@ -77,9 +77,13 @@ public class LedgerPreviewTest {
             assertEquals("true", js("revision===0 && !acc.length && !data.length"));
             js("editLabels(-1); $('vendor').value='甲金行'; void saveLabels()");
             waitFor("!writing && acc.length===1");
-            js("showAccount(0); create(0,0,true); $('weight').value='100'; $('price').value='800'; "
-                + "recalc(); $('price').focus(); $('price').click()");
-            waitFor("$('amount').value==='80000.00' && !$('decimalPad').hidden");
+            js("showAccount(0); create(0,0,true)");
+            waitFor("dlg.open && $('price') && $('amount')");
+            js("$('weight').value='100'; $('price').value='800'; "
+                + "$('price').dispatchEvent(new Event('input',{bubbles:true}))");
+            assertEquals("Incorrect purchase total", "true", js("$('amount').value==='80000.00'"));
+            // Hardware pointer and screen size determine whether a custom pad is available.
+            js("if ($('price').inputMode==='none') { $('price').focus(); $('price').click() }");
             capture("purchase");
             js("void submitEntry()");
             waitFor("!writing && data.length===1 && document.querySelector('.receipt')");

@@ -29,11 +29,13 @@ jobs:
           sdkmanager 'emulator' "$image" > "$RUNNER_TEMP/sdkmanager.log"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force --name preview --package "$image" --path "$ANDROID_AVD_HOME/preview.avd"
+          echo no | avdmanager create avd --force --device pixel_5 --name preview --package "$image" --path "$ANDROID_AVD_HOME/preview.avd"
           if [[ ! -f "$ANDROID_AVD_HOME/preview.ini" ]]; then
             test -f "$ANDROID_AVD_HOME/preview.avd/config.ini"
             printf 'path=%s/preview.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/preview.ini"
           fi
+          sed -i -E '/^hw\.(keyboard|touchScreen)[[:space:]]*=/d' "$ANDROID_AVD_HOME/preview.avd/config.ini"
+          printf '\nhw.keyboard=no\nhw.touchScreen=multi-touch\n' >> "$ANDROID_AVD_HOME/preview.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx preview
           adb start-server
           "$ANDROID_HOME/emulator/emulator" @preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
