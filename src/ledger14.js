@@ -105,7 +105,7 @@ function settings(){
   const option=(id,title,description,checked,change)=>
     '<div class="block"><label class="setting-row"><span class="grow"><strong>'+title+'</strong><span class="sub" id="'+id+'Help">'+description+'</span></span>'+
     '<input type="checkbox" switch role="switch" id="'+id+'" '+(checked?'checked':'')+' onchange="'+change+'(this.checked)" aria-label="'+title+'" aria-describedby="'+id+'Help"></label></div>'
-  pop('设置','<div class="summary"><h3>黄金账户 · 0.5.2</h3><p class="sub">本机记账 · '+(GoldNative.service?'可连接服务':'离线版')+'</p></div>'+
+  pop('设置','<div class="summary"><h3>黄金账户 · 0.5.4</h3><p class="sub">本机记账 · '+(GoldNative.service?'可连接服务':'离线版')+'</p></div>'+
     option('evidenceSetting','提醒补凭证','标出待补打款、收款或转存凭证的单据。关闭后仍能在流水中筛选。',remindEvidence,'toggleReminders')+
     option('demoSetting','显示示例账本','仅演示操作，不写入真实账本。',demoEnabled,'toggleDemo')+
     '<div class="block">'+(local?btn('本机账本管理','manage()','action'):'')+btn('使用说明','guide()','action')+'</div>',btn('完成','dlg.close()','primary grow'))
@@ -121,6 +121,7 @@ function manage(){
   const n=data.reduce((total,r)=>total+totalFiles(r),0)
   pop('本机账本管理',
     '<div class="summary"><h3>本机账本 · '+data.length+' 笔流水 · '+n+' 张图片</h3><p class="note">'+(GoldNative.browser?'此浏览器共用一份账本，清除网站数据会丢失账本。请勿使用公共设备。':'本机 SQLite · 无多人同步。')+'本机数据和导出文件未单独加密。</p></div>'+
+    btn('导出流水 · Excel / CSV','exportJournal(null,false,true)','action')+
     transferPanel()+
     (unusedExamples().length?btn('清理未使用的示例存料卡','confirmCleanExamples()','action'):'')+
     '<div class="block"><h3>期初结存</h3>'+acc.map((a,i)=>isStock(i)?kv(a+(activeVendor(i)?'':'（已停用）'),grams(opening[i])+' 克'):'').join('')+
@@ -239,6 +240,7 @@ $('lens').innerHTML=icon('search')
 $('q').oninput=list
 window.handleLedgerBack=()=>{
   if(writing||switching||exporting||nativeMenuOpen)return true
+  if($('proofReview')?.open){$('proofCancel').click();return true}
   if($('discardEntry').open){$('discardEntry').close();return true}
   if(picker.open){closeSupplier();return true}
   if(dlg.open&&dlg.classList.contains('booking-screen')){if(!closePad())cancelEntry();return true}

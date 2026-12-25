@@ -161,6 +161,7 @@ function list(){
   const home=account<0,term=$('q').value.trim().toLowerCase()
   $('history').hidden=home&&!data.length&&!vendorIds().length
   $('listname').textContent=home?'全账流水':'本卡流水'
+  $('exportHistory').hidden=!home
   const types=['全部','销售','自用','采购','转存','兑换','存入','取出','待补凭证','已作废']
   $('filters').innerHTML=types.map(k=>'<button aria-pressed="'+(filter===k)+'" class="'+(filter===k?'on':'')+'" onclick="filter=this.textContent;list()">'+k+'</button>').join('')
   mountChoice($('filters'),'流水筛选',types,types.indexOf(filter),i=>{filter=types[i];list()})

@@ -390,7 +390,7 @@ function savedEntry(r){
     (buy?btn('转存这笔黄金','create(1,'+r.b+',true,'+r.w+')','action'):'')+
     (r.t===5?btn('登记收款','receiptPayment('+r.i+')','action primary'):'')+
     (buy?btn('添加打款记录','payment('+r.i+')','action'):'')+
-    btn(icon('pic')+' 添加单据照片','attach('+r.i+',-1)','action')+'</div>'
+    btn(icon('pic')+' 添加截图或单据照片','attach('+r.i+',-1)','action')+'</div>'
   pop(name+'已记好',result,btn('查看详情','detail('+r.i+')')+btn('完成','dlg.close()','primary grow'))
   dlg.classList.add('receipt-screen')
 }

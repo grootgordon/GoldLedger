@@ -139,7 +139,7 @@ async function pageFixture(t,seed=true){
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  const get=id=>w.document.getElementById(id)
  const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+n,'utf8')).join('\n')
- w.eval(source+`;window.api={sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
+ w.eval(source+`;window.api={exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
  await new Promise(r=>setImmediate(r))
  assert.match(get('notice').textContent,/离线账本/)
  const input=(id,value)=>{
@@ -1050,4 +1050,215 @@ test('原生菜单不可用时恢复原控件，迟到的确认不关闭新表�
  await new Promise(resolve=>setImmediate(resolve))
  assert.equal(get('pop').open,true)
  assert.equal(get('weight').value,'4')
+})
+
+const {makeReport}=require('../src/reports.mjs')
+const {unzipSync,strFromU8}=require('fflate')
+const reportSheet=(bytes,index=1)=>strFromU8(unzipSync(bytes)['xl/worksheets/sheet'+index+'.xml'])
+async function exportFixture(t){
+ const directory={names:['本店库存','公司甲','个人乙','公司丙'],links:[[],[],[],[]],labels:[],log:[],archived:[2],
+   profiles:[{type:'本店',stock:true},{type:'公司',stock:true},{type:'个人',stock:false},{type:'公司',stock:true}],legacyBuyers:[2]}
+ const row=(i,t,a,b,extra={})=>({i,id:'GL-'+i,d:'2026-01-'+String(i+1).padStart(2,'0'),t,a,b,w:11234,files:[],logs:[],pays:[],note:'内部备注',...extra})
+ const pay=(time,amount)=>({time:time+' 11:10',from:'不导出户名',to:'现金',by:'不导出经办人',amount,files:[]})
+ const rows=[
+   row(0,0,1,0,{price:10.1234,total:11373,pays:[pay('2026-01-01',2300),pay('2026-01-05',9000)]}),
+   row(1,5,1,1,{customer:0,total:55011,pays:[pay('2026-01-03',10000)]}),
+   row(2,1,0,1),row(3,6,0,0),row(4,0,1,3,{total:5000,voided:'登记错误'}),
+   row(5,0,1,3),row(6,5,0,0,{buyer:1,total:12000}),row(7,4,0,0),row(8,3,1,1),row(9,2,1,1)
+ ]
+ const {w,get,store,input}=await pageFixture(t,{directory,rows,opening})
+ const files=[]
+ w.GoldNative.makeReport=makeReport
+ w.GoldNative.saveReport=async file=>{files.push(file);return {verified:true}}
+ const change=(id,value)=>{get(id).value=value;get(id).onchange()}
+ const save=async()=>{await get('exportSave').onclick();return files.at(-1)}
+ return {w,get,store,files,change,input,save}
+}
+
+test('默认全账 Excel 含全部业务、作废状态、分次收付款和数值，报表不改账',async t=>{
+ const {w,get,store,change,save}=await exportFixture(t)
+ const before=await store.read()
+ w.api.exportJournal()
+ assert.equal(get('exportFormat').value,'xlsx')
+ assert.match(get('exportPreview').textContent,/10 笔流水/)
+ const file=await save()
+ assert.match(file.name,/全账.*\.xlsx$/)
+ const sheet=reportSheet(file.bytes),payments=reportSheet(file.bytes,2)
+ assert.match(sheet,/autoFilter ref="A3:P13"/)
+ for(const label of ['采购','转存','存入','取出','兑换','销售','自用','内部备注','已作废','未定价'])assert.ok(sheet.includes(label))
+ assert.match(sheet,/<c r="G4" s="5"><v>11.234<\/v>/)
+ assert.match(sheet,/<c r="I4" s="6"><v>10.1234<\/v>/)
+ assert.match(sheet,/<c r="L4" s="4"><v>0.73<\/v>/)
+ assert.match(sheet,/待收 570.11 元 +待付 0.73 元/)
+ assert.match(payments,/autoFilter ref="A3:G6"/)
+ assert.doesNotMatch(sheet+payments,/不导出户名|不导出经办人|登记错误/)
+ change('exportTo','2026-01-03')
+ const limited=await save()
+ assert.match(reportSheet(limited.bytes),/待付 90.73 元/)
+ assert.doesNotMatch(reportSheet(limited.bytes,2),/2026-01-05/)
+ change('exportFrom','2026-01-04')
+ assert.ok(get('exportSave').disabled)
+ assert.deepEqual(await store.read(),before)
+})
+
+test('单方和批量导出按实际买卖对象分文件，兼容旧客户、停用档案和筛选后保留勾选',async t=>{
+ const {w,get,files,change,save,input}=await exportFixture(t)
+ w.api.exportJournal(2)
+ assert.equal(get('exportScope'),null)
+ const one=await save()
+ const single=reportSheet(one.bytes)
+ assert.match(single,/个人乙/)
+ assert.match(single,/GL-1/)
+ assert.doesNotMatch(single,/本店库存|公司甲|内部备注|GL-0/)
+ assert.match(reportSheet(one.bytes,2),/收款/)
+ w.api.exportJournal(null,true)
+ assert.equal(get('exportList').querySelector('[value="3"]').disabled,true)
+ assert.equal(get('exportSave').disabled,true)
+ const select=()=>get('exportPeople').querySelector('button').click()
+ change('exportType','公司');select()
+ change('exportType','个人');input('exportSearch','gr');select()
+ assert.match(get('exportSave').textContent,/2 份/)
+ const zip=await save()
+ const entries=Object.entries(unzipSync(zip.bytes))
+ assert.equal(entries.length,2)
+ for(const [name,bytes] of entries){
+   const s=reportSheet(bytes)
+   if(name.includes('个人乙'))assert.equal(s,single)
+   else{
+     assert.match(name,/公司甲/)
+     for(const id of [0,5,6])assert.ok(s.includes('GL-'+id))
+     assert.doesNotMatch(s,/GL-[1234]|个人乙|公司丙|内部备注/)
+   }
+ }
+ change('exportFormat','csv')
+ const csvZip=unzipSync((await save()).bytes)
+ assert.ok(Object.keys(csvZip).every(name=>name.endsWith('.csv')))
+ await get('exportList').onclick({target:get('exportList').querySelector('[data-only="2"]')})
+ assert.match(files.at(-1).name,/个人乙.*\.csv$/)
+ assert.doesNotMatch(strFromU8(files.at(-1).bytes),/公司甲|内部备注/)
+})
+
+test('CSV 保留中文、小数及带换行引号的文本，防止表格公式与压缩包路径注入',()=>{
+ const rows=[{id:'GL-1',t:0,d:'2026-01-01',partner:' =2+1',w:1234,price:16.2,total:2002,note:'@测试, "甲"\n乙',pays:[]}]
+ const request={groups:[{rows}],format:'csv',from:'2026-01-01',to:'2026-01-01'}
+ const csv=makeReport(request)
+ assert.deepEqual([...csv.bytes.slice(0,3)],[239,187,191])
+ const text=strFromU8(csv.bytes)
+ assert.ok(text.includes(`"' =2+1"`))
+ assert.ok(text.includes(`"'@测试, ""甲""\n乙"`))
+ assert.match(text,/1.234,,16.2000,20.02/)
+ const xlsx=makeReport({...request,format:'xlsx',groups:[{party:'../甲&乙',rows},{party:'..\\甲&乙',rows}]})
+ const files=Object.entries(unzipSync(xlsx.bytes))
+ assert.equal(files.length,2)
+ for(const [name,bytes] of files){
+   assert.doesNotMatch(name,/[\\/]/)
+   const sheet=reportSheet(bytes)
+   assert.match(sheet,/甲&amp;乙/)
+   assert.doesNotMatch(sheet,/<f[ >]/)
+ }
+})
+
+test('报表保存时防止重复操作，取消和保存失败均可原样重试，隐藏数字时不直接导出',async t=>{
+ const {w,get,save,files}=await exportFixture(t)
+ w.api.mask();w.api.exportJournal()
+ assert.equal(get('exportSave'),null)
+ w.api.mask();w.api.exportJournal(1)
+ let done,attempts=0
+ w.GoldNative.saveReport=()=>{attempts++;return new Promise(resolve=>{done=resolve})}
+ const pending=save()
+ await save()
+ assert.equal(attempts,1)
+ assert.equal(w.handleLedgerBack(),true)
+ done({cancelled:true});await pending
+ assert.match(get('exportState').textContent,/取消/)
+ w.GoldNative.saveReport=async()=>{throw Error('write')}
+ await save()
+ assert.match(get('exportState').textContent,/未完成/)
+ assert.equal(get('pop').inert,false)
+ w.GoldNative.saveReport=async file=>{files.push(file);return {verified:true}}
+ assert.match((await save()).name,/公司甲/)
+})
+
+test('Excel 内嵌图号按单据和分次收付款对应，截止日以后的凭证不写入文件',()=>{
+ const picture=n=>({bytes:Uint8Array.of(n),width:350,height:900,type:'微信确认'})
+ const payment=n=>({sequence:n,time:'2026-01-0'+n+' 10:00',amount:100,pictures:[picture(n)]})
+ const rows=[{id:'GL-2',t:0,d:'2026-01-01',partner:'甲',w:1200,total:400,pictures:[picture(0)],pays:[payment(1),payment(2),payment(3)]}]
+ const request={groups:[{rows}],format:'xlsx',from:'2026-01-01',to:'2026-01-02'}
+ const plain=unzipSync(makeReport(request).bytes)
+ assert.ok(!Object.keys(plain).some(k=>k.includes('media/')||k.includes('sheet3')))
+ const file=makeReport({...request,includeImages:true})
+ const parts=unzipSync(file.bytes)
+ assert.deepEqual(Object.keys(parts).filter(k=>k.includes('/media/')).map(k=>parts[k][0]),[0,1,2])
+ assert.match(reportSheet(file.bytes),/图 1–3/)
+ assert.match(reportSheet(file.bytes,2),/凭证图片&apos;!A6/)
+ assert.match(reportSheet(file.bytes,3),/第 2 笔付款/)
+ assert.doesNotMatch(reportSheet(file.bytes,3),/第 3 笔付款/)
+ assert.match(strFromU8(parts['xl/drawings/drawing1.xml']),/<xdr:row>5<\/xdr:row>/)
+ const csv=makeReport({...request,format:'csv',includeImages:true})
+ assert.doesNotMatch(strFromU8(csv.bytes),/凭证图片|微信确认/)
+})
+
+test('按往来方选配转存，双方各列一次且方向相反，默认不附图',async t=>{
+ const {w,get}=await pageFixture(t,{directory:dir,rows:fixture(),opening})
+ let file
+ w.GoldNative.makeReport=makeReport
+ w.GoldNative.saveReport=async result=>{file=result}
+ w.api.exportJournal(null,true)
+ assert.equal(get('exportImages').checked,false)
+ get('exportTransfers').click()
+ get('exportPeople').querySelector('button').click()
+ await get('exportSave').onclick()
+ const files=Object.entries(unzipSync(file.bytes))
+ assert.equal(files.length,2)
+ for(const [name,bytes] of files){
+   const text=reportSheet(bytes)
+   assert.equal(text.match(/ZC261224-002/g).length,1)
+   if(name.includes('甲')){
+     assert.match(text,/从对方转出/)
+     assert.doesNotMatch(text,/供应商丁/)
+   }else{
+     assert.match(text,/转入对方/)
+     assert.doesNotMatch(text,/供应商甲/)
+   }
+ }
+})
+
+test('凭证复核可返回和逐张排除，读取失败不会静默导出缺图文件',async t=>{
+ const {w,get,store}=await pageFixture(t,{directory:dir,rows:fixture(),opening})
+ const row=(await store.read()).rows[0]
+ row.files.push(receipt(png))
+ row.pays[0].files.push(receipt(png))
+ await store.write([row],opening,dir,1,encode)
+ await w.api.toggleDemo(true)
+ await w.api.switchBook(false)
+ await w.api.switchBook(true)
+ const saved=[]
+ w.GoldNative.makeReport=makeReport
+ w.GoldNative.saveReport=async file=>saved.push(file)
+ w.api.exportJournal()
+ get('exportImages').click()
+ const review=()=>get('exportSave').onclick()
+ let pending=review()
+ assert.match(get('proofCount').textContent,/2 \/ 2/)
+ assert.equal(w.handleLedgerBack(),true)
+ await pending
+ assert.equal(get('proofReview'),null)
+ assert.equal(saved.length,0)
+ pending=review()
+ get('proofItems').querySelector('input').click()
+ assert.match(get('proofCount').textContent,/1 \/ 2/)
+ const original=store.getImage
+ store.getImage=async()=>{throw Error('missing')}
+ get('proofConfirm').click()
+ await pending
+ assert.equal(saved.length,0)
+ assert.match(get('exportState').textContent,/无法读取凭证.*第 1 笔付款/)
+ store.getImage=original
+ pending=review()
+ get('proofNone').click()
+ get('proofConfirm').click()
+ await pending
+ assert.equal(saved.length,1)
+ assert.ok(!unzipSync(saved[0].bytes)['xl/worksheets/sheet3.xml'])
+ assert.equal(await store.getImage(row.files[0]),await encode(receipt(png).blob))
 })

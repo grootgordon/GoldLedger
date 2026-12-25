@@ -6,7 +6,7 @@ import {fileLimit} from '../src/portable.mjs'
 
 const hash=s=>createHash('sha256').update(s).digest()
 const invalid=status=>{throw Object.assign(Error('request rejected'),{status})}
-const asset=/^\/(?:index\.html|(?:native|book14|overview|parties|date-picker|native-menu|views15|card-order|tags15|entry14|transfer|ledger14)\.js|licenses\/(?:AGPL-3.0-only|pinyin-pro)\.txt)$/
+const asset=/^\/(?:index\.html|(?:native|journal-export|book14|overview|parties|date-picker|native-menu|views15|card-order|tags15|entry14|transfer|ledger14)\.js|licenses\/(?:AGPL-3.0-only|pinyin-pro|fflate)\.txt)$/
 const consoleAsset=/^\/(?:admin\.html|admin\.js)$/
 async function receive(req,max){
   if(Number(req.headers['content-length'])>max)invalid(413)

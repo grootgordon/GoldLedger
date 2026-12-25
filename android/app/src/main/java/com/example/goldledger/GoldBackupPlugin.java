@@ -253,18 +253,32 @@ public class GoldBackupPlugin extends Plugin {
             getBridge().executeOnMainThread(()->{try{startActivityForResult(call,intent,"saved");}catch(Exception e){archive().delete();call.reject("无法打开文件管理："+e.getMessage());}});
         }catch(Exception e){archive().delete();call.reject("备份失败："+e.getMessage());}
     }
-    @ActivityCallback private void saved(PluginCall call,ActivityResult r){
-        if(call!=null)getBridge().execute(()->finishSave(call,r));
+    @PluginMethod public void saveReport(PluginCall call){
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(call.getString("type","application/octet-stream"))
+            .putExtra(Intent.EXTRA_TITLE,call.getString("name"));
+        getBridge().executeOnMainThread(()->{
+            try{startActivityForResult(call,intent,"reportSaved");}
+            catch(Exception e){call.reject("无法打开文件管理",e);}
+        });
     }
-    private void finishSave(PluginCall call,ActivityResult r){
-        if(r.getResultCode()!=Activity.RESULT_OK||r.getData()==null){archive().delete();call.resolve(new JSObject().put("cancelled",true));return;}
+    @ActivityCallback private void reportSaved(PluginCall call,ActivityResult r){
+        File report=new File(getContext().getCacheDir(),"goldledger-report.tmp");
+        if(call==null){report.delete();return;}
+        getBridge().execute(()->finishSave(call,r,report));
+    }
+    @ActivityCallback private void saved(PluginCall call,ActivityResult r){
+        if(call!=null)getBridge().execute(()->finishSave(call,r,archive()));
+    }
+    private void finishSave(PluginCall call,ActivityResult r,File source){
+        if(r.getResultCode()!=Activity.RESULT_OK||r.getData()==null){source.delete();call.resolve(new JSObject().put("cancelled",true));return;}
         try{
             Uri u=r.getData().getData();check(u!=null,"Missing destination");
-            String expected=hash(archive());
-            try(InputStream in=new FileInputStream(archive());OutputStream out=getContext().getContentResolver().openOutputStream(u,"wt")){check(out!=null,"Cannot open destination");copy(in,out,Long.MAX_VALUE);out.flush();}
-            try(InputStream in=getContext().getContentResolver().openInputStream(u)){check(in!=null&&expected.equals(hash(in)),"Saved backup checksum failed");}
+            String expected=hash(source);
+            try(InputStream in=new FileInputStream(source);OutputStream out=getContext().getContentResolver().openOutputStream(u,"wt")){check(out!=null,"Cannot open destination");copy(in,out,Long.MAX_VALUE);out.flush();}
+            try(InputStream in=getContext().getContentResolver().openInputStream(u)){check(in!=null&&expected.equals(hash(in)),"Saved file checksum failed");}
             call.resolve(new JSObject().put("verified",true));
-        }catch(Exception e){call.reject("保存或读回校验失败："+e.getMessage());}finally{archive().delete();}
+        }catch(Exception e){call.reject("保存或读回校验失败："+e.getMessage());}finally{source.delete();}
     }
     @PluginMethod public void pick(PluginCall call){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");

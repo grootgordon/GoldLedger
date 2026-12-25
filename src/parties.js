@@ -78,6 +78,7 @@ function partyMatches(i,q){
 function partyList(){
   const {all,forParty}=tradeSummary(date)
   pop('往来方','<div class="summary"><h3>截至 '+date+'</h3>'+kv('待收货款',cashText(all.sell.due))+kv('待付货款',cashText(all.buy.due))+tradeNote(all.buy)+'</div>'+
+    btn('选择往来方导出流水','exportJournal(null,true)','action')+
     '<div class="bar block"><input class="grow" type="search" id="partyQuery" placeholder="名称、拼音或首字母" aria-label="查找往来方"><select id="partyFilter" class="compact" aria-label="筛选往来方">'+
     ['全部','公司','个人','未分类','有买有卖','待收款','待付款','未定价','已停用'].map(t=>'<option>'+t+'</option>').join('')+'</select></div><div id="partyRows"></div>',
     btn('返回','dlg.close()')+btn('＋ 新增往来方','editParty()','primary grow'))
@@ -117,7 +118,7 @@ function partyDetail(i){
     (canLinkLegacy(i)?btn('关联原供应商档案','linkLegacyForm('+i+')','action'):'')+
     (isStock(i)?btn('查看存料卡','dlg.close();showAccount('+i+')','action'):'')+
     tradeBlock(buy,true)+tradeBlock(sell,false)+'<div class="block"><h3>买卖流水</h3>'+ (lines||'暂无买卖')+'</div>',
-    btn('返回往来方','partyList()','grow'))
+    btn('返回往来方','partyList()')+btn('导出该方流水','exportJournal('+i+')','primary grow'))
 }
 // Only a detached legacy customer with no post-upgrade references can be linked.
 // The map redirects old sales, keeping every transaction and original stock ID intact.

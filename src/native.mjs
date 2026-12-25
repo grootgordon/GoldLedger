@@ -64,11 +64,17 @@ if(Capacitor.getPlatform()==='android'){
 
 export function supplierKeys(name){const clean=s=>s.toLowerCase().replace(/\s/g,'');const full=clean(pinyin(name,{toneType:'none'}));const initial=clean(pinyin(name,{pattern:'first',toneType:'none'}));return {full,initial,group:/^[a-z]/i.test(full)?full[0].toUpperCase():'#'}}
 
-export async function savePortable(bytes){
+export {makeReport} from './reports.mjs'
+export function savePortable(bytes){
   const name='GoldLedger-'+new Date().toISOString().replace(/[:.]/g,'-')+'.goldbook'
+  return saveFile({name,bytes},false)
+}
+export function saveReport(file){return saveFile(file,true)}
+async function saveFile({name,bytes},report){
+  const type=({'xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','csv':'text/csv;charset=utf-8','zip':'application/zip'})[name.split('.').pop()]||'application/octet-stream'
   if(browser){
     const link=document.createElement('a')
-    link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}))
+    link.href=URL.createObjectURL(new Blob([bytes],{type}))
     link.download=name
     link.click()
     setTimeout(()=>URL.revokeObjectURL(link.href),60000)
@@ -76,14 +82,19 @@ export async function savePortable(bytes){
   }
   const {Filesystem,Directory}=await import('@capacitor/filesystem')
   const {Share}=await import('@capacitor/share')
-  const target={path:name,directory:Directory.Cache}
-  for(let i=0;i<bytes.length;i+=49152){
-    const data=btoa(String.fromCharCode(...bytes.subarray(i,i+49152)))
-    if(i)await Filesystem.appendFile({...target,data})
-    else await Filesystem.writeFile({...target,data})
+  const target={path:android&&report?'goldledger-report.tmp':name,directory:Directory.Cache}
+  try{
+    for(let i=0;i<bytes.length;i+=49152){
+      const data=btoa(String.fromCharCode(...bytes.subarray(i,i+49152)))
+      if(i)await Filesystem.appendFile({...target,data})
+      else await Filesystem.writeFile({...target,data})
+    }
+    if(android&&report)return await Backup.saveReport({name,type:type.split(';')[0]})
+    const {uri}=await Filesystem.getUri(target)
+    await Share.share({files:[uri],title:report?'导出流水':'保存黄金账户便携备份'})
+  }finally{
+    if(report)await Filesystem.deleteFile(target).catch(()=>{})
   }
-  const {uri}=await Filesystem.getUri(target)
-  await Share.share({files:[uri],title:'保存黄金账户便携备份'})
 }
 
 const choices=registerPlugin('GoldChoices')
