@@ -302,7 +302,7 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 .amount-line input{flex:1;text-align:right;font-size:24px;font-weight:600;padding:6px 2px;border:0;background:transparent;min-height:48px}
 .amount-line input::placeholder{font-size:18px;font-weight:400;color:#627167}
 .amount-line span{width:2.5em;text-align:right}
-.total-box{color:var(--green);background:#edf5ed;border:0;border-radius:10px;padding:0 9px;margin:8px -9px}
+.total-box{color:var(--green);background:#edf5ed;border:0;border-radius:10px;padding:0 9px;margin:8px 0}
 #autoAmount,#useAll{color:var(--green);min-height:46px;font-size:16px;padding:7px 12px;border-color:#bad2c3;margin-top:5px}
 
 .booking .impact .kv,.receipt .kv,.booking .notice{font-size:16px}
@@ -372,6 +372,17 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 #numbers .amount-line input.long-number{font-size:19px}
 #numericHint{padding:5px 16px;color:#902c18;background:#fff1df;font-size:16px}
 #numericHint:empty{display:none}
+#stockPreview{flex:none;background:#e6f1e8;color:var(--green);font-size:15px;font-weight:600;text-align:center;overflow-wrap:anywhere;padding:6px 12px}
+#stockPreview.leaving{color:#823b13;background:#fff1df}
+#stockPreview:empty{display:none}
+#checks label:focus-within{outline:2px solid #94601d;outline-offset:2px}
+@media(max-height:510px){
+ .transfer #numbers{gap:2px}
+ .transfer #outgoing .vendor-trigger{padding-block:3px;min-height:48px}
+ .transfer #outgoing .vendor-balance{font-size:14px}
+ .transfer #useAll{padding-block:3px}
+ #stockPreview{padding-block:3px}
+}
 @media(max-width:365px){
  .pad-open .entry-context:not(:empty){font-size:16px;gap:4px}
  .booking-screen .dhead{gap:4px;padding-inline:12px}
@@ -443,10 +454,12 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 #history .task-link{margin-block:0;min-height:38px}
 @media(max-width:650px){#history .phead{padding-bottom:6px}#notice{padding:6px 10px;margin:8px 0}.tile .tilevalue{margin-top:7px}}
 @media(max-width:360px){.valuation{font-size:13px}#notice{font-size:12px}}
-.actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions{grid-template-columns:repeat(4,minmax(0,1fr))}
 .actions button{min-height:54px;flex-direction:row;font-size:15px;padding:9px 2px}
 .actions .icon{width:20px;height:20px}
+@media(max-width:440px){.actions button{flex-direction:column;padding:7px 1px;gap:3px;white-space:normal}}
 .kind-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kind-choice{white-space:normal}
 .business{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:10px}
 .business-link{display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;gap:4px;padding:12px;color:var(--green);overflow-wrap:anywhere}
 .business-link .icon{grid-area:1/2/4/3;width:15px}
