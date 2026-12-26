@@ -122,7 +122,7 @@ test('关闭 SQLite 后快照跨库重开：两笔独立付款、作废转存与
  const originalAfter=await open(original)
  assert.equal((await originalAfter.store.read()).rows.length,3);originalAfter.conn.close()
 })
-async function pageFixture(t,seed=true){
+async function pageFixture(t,seed=true,remote=null){
  const {JSDOM}=require('jsdom')
  const {conn,store}=await open()
  // Existing installations can have the four original placeholder suppliers.
@@ -131,17 +131,17 @@ async function pageFixture(t,seed=true){
  const dom=new JSDOM(readFileSync('src/index.html','utf8'),{runScripts:'outside-only',url:'https://localhost/'})
  const w=dom.window
  t.after(()=>{w.close();conn.close()})
- w.GoldNative={open:async()=>store,supplierKeys:name=>{const {pinyin}=require('pinyin-pro');const clean=s=>s.toLowerCase().replace(/\s/g,'');const full=clean(pinyin(name,{toneType:'none'}));return {full,initial:clean(pinyin(name,{pattern:'first',toneType:'none'})),group:full[0].toUpperCase()}}}
+ w.GoldNative={open:async()=>store,...remote,supplierKeys:name=>{const {pinyin}=require('pinyin-pro');const clean=s=>s.toLowerCase().replace(/\s/g,'');const full=clean(pinyin(name,{toneType:'none'}));return {full,initial:clean(pinyin(name,{pattern:'first',toneType:'none'})),group:full[0].toUpperCase()}}}
  w.structuredClone=structuredClone
  w.scrollTo=()=>{}
  w.HTMLElement.prototype.scrollIntoView=()=>{}
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  const get=id=>w.document.getElementById(id)
- const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+n,'utf8')).join('\n')
- w.eval(source+`;window.api={exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
+ const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+(remote&&n==='transfer.js'?'connection.js':n),'utf8')).join('\n')
+ w.eval(source+`;window.api={...(GoldNative.serverOnly?{connectAccount,leaveOnline,refreshOnline}:{}),exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
  await new Promise(r=>setImmediate(r))
- assert.match(get('notice').textContent,/离线账本/)
+ if(!remote)assert.match(get('notice').textContent,/离线账本/)
  const input=(id,value)=>{
    get(id).value=value
    get(id).dispatchEvent(new w.Event('input',{bubbles:true}))
@@ -323,7 +323,7 @@ test('页面脚本联调：默认本机 → 新增供应商和标签 → 采购 
 })
 test('真实恢复控制流：开启失败时调用旧账本回滚，成功返回验证数据',async()=>{
  const src=readFileSync('src/native.mjs','utf8')
- const fn=src.slice(src.indexOf('export async function restoreBackup('),src.indexOf("if(Capacitor.getPlatform()")).replace('export async function','async function')
+ const fn=src.slice(src.indexOf('export async function restoreBackup('),src.length).replace('export async function','async function')
  const calls=[]
  const make=(validate)=>Function('Backup','closeForSnapshot','open','sqlite','database','connection',fn+';return restoreBackup')({activate:async()=>calls.push('activate'),rollback:async()=>calls.push('rollback')},async()=>calls.push('close'),async()=>calls.push('open'),{isConnection:async()=>({result:true}),closeConnection:async()=>calls.push('close')},'test',null)(validate)
  assert.deepEqual(await make(async()=>({ok:true})),{ok:true});assert.deepEqual(calls,['close','activate','open'])
@@ -1261,4 +1261,51 @@ test('凭证复核可返回和逐张排除，读取失败不会静默导出缺�
  assert.equal(saved.length,1)
  assert.ok(!unzipSync(saved[0].bytes)['xl/worksheets/sheet3.xml'])
  assert.equal(await store.getImage(row.files[0]),await encode(receipt(png).blob))
+})
+test('联网端不打开本机库，取消重连、断网、刷新和退出均无离线回退',async t=>{
+ let opened=0,resolve,loggedOut=false,unavailable=false
+ const account={
+   origin:'https://ledger.example.org',
+   async read(){
+     if(unavailable)throw Error('offline')
+     return {username:'测试成员',revision:0,balances:[],opening:[],rows:[],
+       directory:{names:[],profiles:[],archived:[],labels:[],log:[],links:[],legacyBuyers:[]}}
+   },
+   async submit(){throw Error('offline')},
+   async logout(){loggedOut=true}
+ }
+ const {w,get,input}=await pageFixture(t,false,{
+   serverOnly:true,configurable:true,endpoint:account.origin,
+   open(){opened++;throw Error('local')},
+   recall:()=>new Promise(done=>{resolve=done}),
+   remember:async()=>{},serviceAt:()=>({login:async()=>account})
+ })
+ assert.equal(w.handleLedgerBack(),true)
+ resolve(account)
+ await new Promise(done=>setImmediate(done))
+ assert.ok(get('signIn'))
+ input('username','测试成员')
+ input('password','虚构的登录密码仅供界面测试使用')
+ await w.api.connectAccount(false)
+ assert.match(get('notice').textContent,/企业账本/)
+ assert.equal(get('signIn'),null)
+ w.api.settings()
+ assert.equal(get('demoSetting'),null)
+ w.api.toggleReminders(true)
+ w.api.editLabels(-1)
+ input('vendor','测试卡')
+ await w.api.saveLabels()
+ assert.match(get('err').textContent,/未能确认/)
+ assert.equal(get('vendor').value,'测试卡')
+ get('pop').close()
+ unavailable=true
+ await w.api.refreshOnline()
+ await w.api.switchBook(true)
+ assert.match(get('notice').textContent,/企业账本/)
+ await w.api.leaveOnline()
+ assert.ok(get('signIn'))
+ assert.ok(loggedOut)
+ assert.equal(get('top').textContent,'')
+ assert.equal(w.localStorage.length,0)
+ assert.equal(opened,0)
 })

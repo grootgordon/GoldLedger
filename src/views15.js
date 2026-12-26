@@ -16,6 +16,7 @@ const canPost=()=>account<0||activeVendor(account)
 const currentDay=()=>local?today():'2026-12-24'
 let oldView=null
 function balances(day){
+  if(online&&day===today())return currentBalances.slice()
   const b=opening.slice()
   for(const row of data)if(row.d<=day&&!row.voided){
     b[row.b]+=diff(row,row.b)
@@ -48,17 +49,17 @@ function render(){
   const home=account===-1
   $('realMode').setAttribute('aria-pressed',String(local));$('demoMode').setAttribute('aria-pressed',String(!local))
   $('backup').hidden=!local
-  $('bookToggle').hidden=!demoEnabled
+  $('bookToggle').hidden=!!online||!demoEnabled
   $('hint').textContent=local?'离线记账，请定期备份。':'示例刷新复原，保存请用本机账本。'
-  $('footnote').textContent=local?'清除数据或换机前请导出备份。':'示例数据刷新后重置。需保存请切换到本机账本，请勿上传真实回单。'
-  $('bookBar').hidden=!demoEnabled
-  if(demoEnabled)mountChoice($('bookToggle'),'切换账本',['示例账本','本机账本'],Number(local),i=>switchBook(i===1))
+  $('footnote').textContent=online?'由服务端保存。其他设备记账后请刷新查看。':local?'清除数据或换机前请导出备份。':'示例数据刷新后重置。需保存请切换到本机账本，请勿上传真实回单。'
+  $('bookBar').hidden=!!online||!demoEnabled
+  if(demoEnabled&&!online)mountChoice($('bookToggle'),'切换账本',['示例账本','本机账本'],Number(local),i=>switchBook(i===1))
   const b=balances(date),sum=b.reduce((v,n)=>v+n,0),owe=b.reduce((v,n)=>v-Math.min(n,0),0)
   const pending=remindEvidence&&data.filter(r=>r.d<=date&&missing(r)&&(home||r.b===account||r.t===1&&r.a===account)).length
   const wave=Array.from({length:26},(_,i)=>'<path d="M0 '+(235+i*2)+' C220 '+(240-i*10)+' 360 '+(50+i*8)+' 690 '+(i*4-60)+'"/>').join('')
   const topLine='<button class="showeye" aria-label="'+(masked?'显示数字':'隐藏数字')+'" onclick="masked=!masked;render()">'+icon(masked?'blind':'eye')+'</button>'
   const asof='<label class="asof"><span>截至 '+esc(date.replaceAll('-','.'))+'</span>'+icon('next')+'<input type="date" aria-label="截止日期" min="2000-01-01" max="'+currentDay()+'" value="'+date+'" onclick="try{this.showPicker()}catch{}"></label>'
-  const back='<div class="bar backrow">'+btn('返回总览','showAccount(-1)','compact')+'<div class="sub">'+(local?'本机账本':'示例账本')+' · 本卡明细</div></div>'
+  const back='<div class="bar backrow">'+btn('返回总览','showAccount(-1)','compact')+'<div class="sub">'+(online?'联网账本':local?'本机账本':'示例账本')+' · 本卡明细</div></div>'
   const bg='<svg aria-hidden="true" class="waves" viewBox="0 0 680 210" preserveAspectRatio="none" fill="none" stroke="#e7c17b" stroke-opacity=".28" stroke-width=".8">'+wave+'</svg>'
   const heading=home?'全账净结存':displayName(account)
   const value=grams(home?sum:b[account])
@@ -177,7 +178,7 @@ function list(){
   $('count').textContent=arr.length+' 笔'
   if(local&&!data.length){
     const first=vendorIds().length&&canPost()?'<div class="mid wrap">'+btn('设置期初','startBalance()')+btn('记第一笔','create()','primary')+'</div>':''
-    $('rows').innerHTML='<div class="none"><h3>本机账本暂无流水</h3>'+first+'</div>';return
+    $('rows').innerHTML='<div class="none"><h3>'+(online?'联网':'本机')+'账本暂无流水</h3>'+first+'</div>';return
   }
   const header='<div class="entry head"><span>业务日期</span><span>往来方 / 单号</span><span class="right">重量（克）</span><span class="center">业务</span><span class="right">凭证</span><span></span></div>'
   $('rows').innerHTML=header+arr.reverse().map(([r,after])=>{
@@ -192,5 +193,5 @@ function guide(){
     '<div class="block"><h3>采购与回收</h3>金料拿回店内，先建「本店库存」。记采购时选入库卡和卖方。留在卖方处时可选其存料卡，直接送到另一处则选实际收料卡。只记一单。已付款可分次登记。</div>'+
     '<div class="block"><h3>销售与自用</h3>记销售时选扣料卡和买方，保存后按实际到账登记收款。在「往来方」里查看双方的买卖和待收待付。店内消耗点「自用」。无需重复记取出。</div>'+
     '<div class="block"><h3>存料与对账</h3>公司或个人代为保管金料，可在往来明细点「编辑档案」开通存料卡。首页长按存料卡拖动，松手自动保存。也可点「排序」置顶或恢复默认，点「保存顺序」生效。变更存放位置用转存，两张卡只记一单。卡内「本卡对账」核对克重，「买卖往来」核对货款。停用后保留结存和旧单。</div>'+
-    '<div class="notice">示例数据刷新复原。本机账本请定期备份到设备外。上传、恢复均需主动操作。</div>',btn('知道了','dlg.close()','primary grow'))
+    (online?'':'<div class="notice">示例数据刷新复原。本机账本请定期备份到设备外。上传、恢复均需主动操作。</div>'),btn('知道了','dlg.close()','primary grow'))
 }

@@ -3,7 +3,7 @@
  "version": "0.5.4",
  "private": true,
  "license": "AGPL-3.0-only",
- "description": "黄金账户 · 金料账本与可选云备份",
+ "description": "黄金账户 · 跨平台联网与本机金料账本",
  "scripts": {
   "build": "node scripts/build.mjs",
   "test": "node --test tests/*.test.cjs",
@@ -11,7 +11,13 @@
   "android": "npm run sync && cap open android",
   "ios": "npm run sync && cap open ios",
   "privacy": "node scripts/privacy.mjs",
-  "start": "npm run build && node server/main.mjs"
+  "start": "npm run build && node server/main.mjs",
+  "online": "npm run build && node server/main.mjs --online",
+  "desktop": "bash scripts/desktop.sh",
+  "android:online": "bash scripts/mobile-online.sh android",
+  "ios:online": "bash scripts/mobile-online.sh ios",
+  "test:postgres": "GOLD_PG_TEST=1 node --test tests/online.test.cjs",
+  "package:online": "npm run build && node scripts/package-online.mjs"
  },
  "dependencies": {
   "@capacitor-community/sqlite": "8.0.0",
@@ -22,6 +28,7 @@
   "@capacitor/ios": "8.7.2",
   "@capacitor/share": "8.0.4",
   "fflate": "0.8.2",
+  "pg": "8.23.1",
   "pinyin-pro": "3.29.5"
  },
  "devDependencies": {

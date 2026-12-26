@@ -17,13 +17,13 @@ async function transferTask(message,task){
   status.textContent=message
   try{return await task(status)}
   catch(e){
-    status.textContent='未完成。'+(e.name==='OperationError'?'无法解密，请核对备份码和文件。':
+    status.textContent='未完成。'+(e.message==='conflict'?'账本已更新，请重新连接或刷新。':e.name==='OperationError'?'无法解密，请核对备份码和文件。':
       e.name==='AbortError'?'操作取消或超时。':e.name==='Error'?e.message:'请检查网络、文件格式及剩余空间。')
   }finally{exporting=false;dlg.inert=false}
 }
 function exportPortable(){
   return transferTask('正在整理账本和原图…',async status=>{
-    const bytes=await GoldNative.packBook(await GoldNative.open(),revision)
+    const bytes=await GoldNative.packBook(await activeStore(),revision)
     await GoldNative.savePortable(bytes)
     status.textContent='已请求导出，请在目标位置核实文件。'
   })
@@ -62,7 +62,7 @@ function previewPortable({book,created,summary}){
 }
 function cloudLogin(){
   if(!GoldNative.service||!local)return
-  formOpen('连接云备份','<div class="summary full">输入自己的备份码。请妥善保管，持码人可读取该账户的备份，遗失无法找回。</div>'+
+  formOpen('连接云备份','<div class="summary full">输入自己的备份码。请妥善保管，持码人可读写该账户的云备份，遗失无法找回。</div>'+
     btn('首次使用 · 凭邀请码注册','registerCloud()','full action')+
     field('cloudKey','备份码','password','required autocomplete="off" spellcheck="false"',true)+
     '<p class="note full">本机账本独立保存。连接只查看备份列表，上传和恢复需手动操作。请在自己的设备上使用。</p><div class="note full" role="status" id="transferState"></div>',async()=>{
@@ -81,7 +81,7 @@ function registerCloud(){
     '<div class="summary full">本机生成的备份码仅显示一次，请单独保存到其他安全位置。换机恢复需要此码，遗失无法找回，切勿发给他人。</div>'+
     field('cloudKey','备份码（点选后复制）','text','readonly autocomplete="off" spellcheck="false" onclick="this.select()" value="'+esc(code)+'"',true)+
     '<button id="copyKey" type="button" class="full">复制备份码</button>'+
-    '<label class="accept full"><input required type="checkbox">我已在设备之外妥善保存备份码，了解持码人可以读写备份。</label>'+
+    '<label class="accept full"><input required type="checkbox">我已在设备之外妥善保存备份码，了解持码人可以读写云备份。</label>'+
     '<p class="note full">注册仅创建云账户，不上传账本。平台记录开通时间，备份后可见上传时间与大小。</p><div class="note full" role="status" id="transferState"></div>',
     async()=>{
       const result=await transferTask('正在开通…',async()=>{
@@ -108,7 +108,7 @@ function cloudList({client,owner,copies}){
     btn('断开并返回','manage()','primary grow'))
   dlg.querySelector('.upload-book').onclick=async()=>{
     const result=await transferTask('正在整理和加密原图…',async status=>{
-      const bytes=await GoldNative.packBook(await GoldNative.open(),revision)
+      const bytes=await GoldNative.packBook(await activeStore(),revision)
       status.textContent='正在上传，完成后请核对时间…'
       const {id}=await client.upload(bytes)
       status.textContent='已上传，正在读回核验…'

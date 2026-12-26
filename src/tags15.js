@@ -83,7 +83,7 @@ function editLabels(i,resume=null,title='新增存料卡',own=false){
     (local&&isNew&&!resume&&!data.length?'<div class="block">'+field('initialMg','已有存料（克，选填）','number','step="0.001" min="-99999999" max="99999999" placeholder="从零开始可留空"')+'<p class="note">记入期初，欠料填负数。已计入期初的黄金不用再记采购。</p></div>':'')+
     (!isNew&&hasHistory(i)?'<p class="note">改名后，历史流水也会显示新名称。原单、打款和图片保留。</p>':'')+
     '<details class="tagHeader"'+(editDraft.picked.length?' open':'')+'><summary>存料卡标签<small id="numTags" aria-live="polite"></small></summary>'+
-    '<div id="picker"></div><div id="suggestions" class="row wrap"></div><div class="row newtag"><input class="grow" id="tagText" aria-label="新标签名称" placeholder="输入自定义标签" autocomplete="off" maxlength="32"><button class="compact" onclick="addLabel()">＋ 添加</button></div></details><div class="error" id="err" role="alert"></div><p class="note">'+(local?'仅保存在本机，记得定期备份。':'示例账本刷新后重置，需保留请切换到本机账本。')+'</p>'+(isNew?'':btn(hasHistory(i)?'停用存料卡':'删除存料卡','confirmRemoveVendor('+i+')','action warn'))+'</div>',
+    '<div id="picker"></div><div id="suggestions" class="row wrap"></div><div class="row newtag"><input class="grow" id="tagText" aria-label="新标签名称" placeholder="输入自定义标签" autocomplete="off" maxlength="32"><button class="compact" onclick="addLabel()">＋ 添加</button></div></details><div class="error" id="err" role="alert"></div><p class="note">'+(online?'保存后上传至联网账本。':local?'仅保存在本机，记得定期备份。':'示例账本刷新后重置，需保留请切换到本机账本。')+'</p>'+(isNew?'':btn(hasHistory(i)?'停用存料卡':'删除存料卡','confirmRemoveVendor('+i+')','action warn'))+'</div>',
     btn('取消','dlg.close()')+btn(resume?'保存并继续':isNew?'保存存料卡':'保存修改','saveLabels()','primary grow'))
   $('tagText').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();addLabel()}}
   drawEdit()

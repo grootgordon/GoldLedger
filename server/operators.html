@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+<title>黄金账户 · 企业管理</title>
+<style>
+*{box-sizing:border-box}body{max-width:660px;margin:5vh auto;padding:0 16px;background:#f4f6f3;color:#19392f;font:16px/1.6 system-ui}
+form,section{background:white;padding:20px;border:1px solid #dfe6dd;border-radius:16px;margin:16px 0}
+h1{font-size:23px}h2{font-size:18px;margin:0}input,button{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid #cfddd4}
+input{display:block;width:100%;margin:6px 0 14px}button{background:#194739;color:white;cursor:pointer}
+button:disabled{opacity:.5}p,small{color:#617169}ul{padding:0}li{display:flex;gap:8px;align-items:center;justify-content:space-between;overflow-wrap:anywhere;padding:12px 0;border-top:1px solid #e7ece6}
+li button{flex:none}output{color:#854912}
+</style></head>
+<body><h1>黄金账户 · 企业管理</h1>
+<form id="login"><label>管理密钥<input id="key" required type="password" autocomplete="off"></label><button>进入控制台</button></form>
+<output id="status"></output>
+<main hidden>
+<form id="create"><h2>新增记账账号</h2><p>本服务的全部账号共用同一本企业账，均可查看原图、记账、作废和导出。每人单独开户。</p>
+<label>用户名<input id="username" maxlength="48" required autocomplete="off" placeholder="汉字、字母、数字或 - _ ."></label>
+<label>密码<input id="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="至少 12 位"></label>
+<button>创建账号</button></form>
+<section><h2>企业成员</h2><ul id="users"></ul><button id="exit">退出管理</button></section>
+</main><script src="/admin.js"></script></body></html>

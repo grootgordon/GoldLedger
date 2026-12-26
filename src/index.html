@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data: blob:; form-action 'none'"><title>黄金账户</title>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; form-action 'none'"><title>黄金账户</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f7f3;color:#202e28;font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums;--green:#173f33;--muted:#66736b;--line:#e4e7df;--ochre:#94601d}
 button,input,select,textarea{font:inherit;color:inherit;border-radius:9px;min-width:0;background:white;border:1px solid #dce2da;padding:10px 13px;max-width:100%}button,select{cursor:pointer}button{font-weight:550}button:hover,.tile:hover{background:#edf2eb}button:active{transform:translateY(1px)}button:disabled{opacity:.5}button:focus-visible,input:focus,select:focus{outline:2px solid #b48641}select{appearance:none;padding-right:32px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2342564d' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center}
@@ -239,7 +239,7 @@ dialog{height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;padding-top
 dialog:has(.tagEditor){padding-top:0;max-height:calc(100dvh - var(--safe-area-inset-top, env(safe-area-inset-top,0px)))!important}
 #toast{bottom:calc(26px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom,0px)))}
 #notice:empty{display:none}
-#notice{font-size:13px;padding:9px 12px}
+.endpoint{overflow-wrap:anywhere}#notice{font-size:13px;padding:9px 12px;overflow-wrap:anywhere}
 #notice.nativeOK{background:#e6f1e8;color:#28593f}
 #notice.nativeOK::before{content:"●";font-size:10px;color:#35724e;margin-right:7px}
 #notice button{padding:4px 7px;margin-left:6px;font-size:12px}
@@ -540,6 +540,14 @@ main[inert] #top,main[inert] #history{visibility:hidden}
 #proofReview .report-check input{flex:none;width:22px;height:22px;accent-color:var(--green);padding:0;margin:0}
 #proofReview .report-check span{overflow-wrap:anywhere}
 #exportImageLine,#exportTransferLine{margin-bottom:-10px}
+#connection{margin:max(clamp(20px,9vh,112px),env(safe-area-inset-top,0px)) auto max(24px,env(safe-area-inset-bottom,0px));width:min(440px,94%);padding:clamp(18px,5vw,34px);background:white;border:1px solid var(--line);border-radius:18px;overflow-wrap:anywhere}
+#connection h1{font-size:20px;color:var(--green)}
+#connection strong{font-size:14px;color:var(--green);background:#edf4ef;padding:4px 10px;border-radius:12px}
+#connection h2{font-size:24px;margin:28px 0 6px}
+#connection label,#connection .endpoint{margin-top:18px}
+#connection output{display:block;color:var(--ochre);font-size:14px;margin:12px 0}
+#connection .action{min-height:48px}
+#connection .note{margin-top:18px}
 </style></head><body><header><div class="bar"><div class="row"><svg class="logo" viewBox="0 0 40 40"><path fill="#eccb83" d="M15 6h10l4 11H11zM5 21h11l3 11H1zm19 0h11l4 11H21z"/><path d="M15 6l3 4h9m-22 11 3 4h9m7-4 3 4h9" stroke="#fff3c2" fill="none" stroke-width="1.6"/></svg><h1 class="apptitle">黄金账户</h1></div><div class="row"><button class="compact" id="backup" hidden onclick="manage()">账本管理</button><button class="plain compact" onclick="settings()">设置</button></div></div></header>
 <main inert><div id="bookBar" class="bar bookbar"><div class="toggle" id="bookToggle" aria-label="选择账本"><button id="demoMode" aria-pressed="true" onclick="switchBook(false)">示例账本</button><button id="realMode" aria-pressed="false" onclick="switchBook(true)">本机账本</button></div><small id="hint" class="desktop grow"></small></div><div class="notice" role="alert" id="notice">正在打开本机账本…</div><div id="announcement" role="status"></div><div id="top"></div>
 <section class="panel" id="history"><div class="bar phead"><div class="row"><h2 id="listname">业务流水</h2><small id="count"></small></div><button id="exportHistory" class="compact" onclick="exportJournal()">导出流水</button><div class="search"><span id="lens"></span><input id="q" autocomplete="off" placeholder="搜索流水" aria-label="搜索单号、往来方" type="search"></div></div><div id="pendingTask"></div><div class="row filters" id="filters"></div><div id="rows"></div></section><footer id="footnote" class="sub">交易、账号与凭证均为虚拟示例，刷新后复原。请勿上传真实回单。</footer></main>

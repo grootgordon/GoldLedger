@@ -5,6 +5,7 @@ final class LedgerViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(GoldChoicesPlugin())
+        bridge?.registerPluginInstance(GoldSessionPlugin())
     }
 }
 

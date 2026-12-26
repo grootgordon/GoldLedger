@@ -53,7 +53,7 @@ async function refresh(login=false){
     const li=document.createElement('li'),button=document.createElement('button')
     button.textContent=active?'停用':'恢复'
     action(button,async()=>{
-      if(active&&!confirm('停用账户 #'+id+' 后，该账户将无法上传和恢复，已有备份会保留。'))return
+      if(active&&!confirm('停用账户 #'+id+' 后，该账户将无法上传或恢复云备份，已有备份会保留。'))return
       await request('status',{id,active:!active});await refresh()
     })
     li.append(cell('账户 #'+id+' · '+(active?'可用':'已停用'),'开通 '+stamp(joined)),

@@ -49,34 +49,38 @@ export async function browserStore(){
       return image
     },
     replace(book,revision){return update(revision,()=>structuredClone(book))},
-    async write(rows,opening,directory,revision,encode){
-      const saved=[],images={},docs=structuredClone(rows)
-      for(const [i,r] of docs.entries()){
-        const original=filesOf(rows[i])
-        for(const [j,f] of filesOf(r).entries()){
-          if(!f.blob)continue
-          const bytes=await encode(f.blob)
-          f.asset=crypto.randomUUID().replaceAll('-','')
-          f.chars=bytes.length
-          f.parts=Math.ceil(bytes.length/partSize)
-          images[f.asset]=bytes
-          delete f.blob;delete f.url
-          saved.push([original[j],f])
-        }
+    write:bookWriter(update)
+  }
+}
+
+export function bookWriter(update){
+  return async function write(rows,opening,directory,revision,encode){
+    const saved=[],images={},docs=structuredClone(rows)
+    for(const [i,r] of docs.entries()){
+      const original=filesOf(rows[i])
+      for(const [j,f] of filesOf(r).entries()){
+        if(!f.blob)continue
+        const bytes=await encode(f.blob)
+        f.asset=crypto.randomUUID().replaceAll('-','')
+        f.chars=bytes.length
+        f.parts=Math.ceil(bytes.length/partSize)
+        images[f.asset]=bytes
+        delete f.blob;delete f.url
+        saved.push([original[j],f])
       }
-      await update(revision,old=>{
-        const next=old?.rows||[]
-        for(const doc of docs){
-          if(next[doc.i]&&next[doc.i].id!==doc.id)throw Error('identity')
-          next[doc.i]=doc
-        }
-        return {opening,directory,rows:next,images:{...old?.images,...images}}
-      })
-      for(const [from,to] of saved){
-        if(from.url)URL.revokeObjectURL(from.url)
-        delete from.url;delete from.blob
-        Object.assign(from,to)
+    }
+    await update(revision,old=>{
+      const next=old?.rows.slice()||[]
+      for(const doc of docs){
+        if(next[doc.i]&&next[doc.i].id!==doc.id)throw Error('identity')
+        next[doc.i]=doc
       }
+      return {opening,directory,rows:next,images:{...old?.images,...images}}
+    })
+    for(const [from,to] of saved){
+      if(from.url)URL.revokeObjectURL(from.url)
+      delete from.url;delete from.blob
+      Object.assign(from,to)
     }
   }
 }

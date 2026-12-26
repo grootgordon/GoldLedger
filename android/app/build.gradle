@@ -1,15 +1,19 @@
 apply plugin: 'com.android.application'
 
+def online = System.getenv('GOLD_ONLINE') == '1'
+
 android {
     namespace = "com.example.goldledger"
     compileSdk = rootProject.ext.compileSdkVersion
-    if (System.getenv('GOLD_SERVICE_ORIGIN')) {
+    if (online) {
         sourceSets {
             debug.manifest.srcFile 'src/cloud/AndroidManifest.xml'
             release.manifest.srcFile 'src/cloud/AndroidManifest.xml'
         }
     }
+    buildFeatures { buildConfig true }
     defaultConfig {
+        buildConfigField 'boolean', 'ONLINE', online.toString()
         applicationId "com.example.goldledger"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
@@ -37,10 +41,11 @@ android {
     buildTypes {
         debug {
             // A separate testing app protects prior installed test data from a different debug signer.
-            applicationIdSuffix ".testv2"
-            manifestPlaceholders = [goldAppLabel: "黄金账户 0.5.4"]
+            applicationIdSuffix online ? ".online" : ".testv2"
+            manifestPlaceholders = [goldAppLabel: online ? "黄金账户 联网" : "黄金账户 0.5.4"]
         }
         release {
+            if (online) applicationIdSuffix ".online"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

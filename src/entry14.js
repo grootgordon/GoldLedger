@@ -385,7 +385,7 @@ function savedEntry(r){
     (buy&&r.total!=null?kv('总金额',money(r.total)):'')+
     '<h3>今日结存</h3>'+ids.map(i=>kv(acc[i],g(b[i])+' 克')).join('')+
     (transfer?'<p>两家都已更新，总克重不变。</p>':'')+'</div>'+
-    '<p class="note">'+r.d+' · '+r.id+' · '+(local?'本机账本':'示例账本，刷新后重置')+'</p>'+
+    '<p class="note">'+r.d+' · '+r.id+' · '+(online?'联网账本':local?'本机账本':'示例账本，刷新后重置')+'</p>'+
     (transfer?btn('继续转存','create(1,'+r.a+',true)','action'):'')+
     (buy?btn('转存这笔黄金','create(1,'+r.b+',true,'+r.w+')','action'):'')+
     (r.t===5?btn('登记收款','receiptPayment('+r.i+')','action primary'):'')+

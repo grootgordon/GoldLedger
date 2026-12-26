@@ -161,7 +161,7 @@ function exportJournal(party=null,pick=false,manageReturn=false){
 // Read one attachment at a time. Re-encode only the report copy so the
 // workbook never includes file metadata or depends on a local image URL.
 async function reportPicture(file,edge){
-  const url=file.asset?await (await GoldNative.open()).getImage(file):file.url
+  const url=file.asset?await (await activeStore()).getImage(file):file.url
   if(!url||!(/^(?:data:image\/(?:jpeg|png|webp);base64,|blob:)/.test(url)))throw Error('image')
   const img=new Image(),canvas=document.createElement('canvas')
   try{

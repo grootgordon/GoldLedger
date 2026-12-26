@@ -1,6 +1,6 @@
 // Quotes are reference values only. Never change purchase prices or booked weights.
 let serviceConfig={}, deviceQuote=null
-try{deviceQuote=JSON.parse(localStorage.getItem('reference-price'))}catch{}
+if(!serverOnly)try{deviceQuote=JSON.parse(localStorage.getItem('reference-price'))}catch{}
 const usableQuote=q=>q&&Number.isSafeInteger(q.cents)&&q.cents>0&&q.cents<=99999999&&/^\d{4}-\d{2}-\d{2}$/.test(q.day)
 function quoteForDay(){
   if(!local||date!==today())return null
@@ -21,20 +21,23 @@ function valuation(mg){
 function quoteForm(){
   const q=quoteForDay()
   formOpen('参考金价','<div class="summary full">仅按各家正结存估算存料价值，不抵扣欠料，不折算纯度、损耗和工费。请按已确认的结算克重记料。</div>'+
-    (q?'<p class="note full">当前采用'+(q===deviceQuote?'本机填报':'服务端发布')+'的 '+esc(q.day)+' 参考价。同日以本机为准。</p>':'')+
+    (q?'<p class="note full">当前采用'+(q===deviceQuote?serverOnly?'本次登录填报':'本机填报':'服务端发布')+'的 '+esc(q.day)+' 参考价。同日以本机为准。</p>':'')+
     field('rate','今日参考价（元/克）','number','required inputmode="decimal" min="0.01" max="999999.99" step="0.01" placeholder="填写今天的参考价"',true)+
-    (deviceQuote?btn('清除本机报价','saveQuote(null)','full plain'):''),
-    ()=>saveQuote({cents:Math.round(num('rate')*100),day:today()}),'dlg.close()','保存参考价')
+    (deviceQuote?btn(serverOnly?'清除临时报价':'清除本机报价','saveQuote(null)','full plain'):''),
+    ()=>saveQuote({cents:Math.round(num('rate')*100),day:today()}),'dlg.close()',serverOnly?'仅本次登录使用':'保存参考价')
 }
 function saveQuote(q){
-  try{localStorage.setItem('reference-price',JSON.stringify(q))}catch{return fail('未保存，请检查本机存储权限。')}
+  if(!serverOnly)try{localStorage.setItem('reference-price',JSON.stringify(q))}catch{return fail('未保存，请检查本机存储权限。')}
   deviceQuote=q;dlg.close();render()
 }
 async function fetchSettings(){
-  if(!GoldNative.service)return
+  if(serverOnly||!GoldNative.service)return
   try{
-    const config=await GoldNative.service.config()
+    const client=GoldNative.service
+    const config=await client.config()
+    if(client!==GoldNative.service)return
     serviceConfig=config
+    if(local&&!online)backupNotice()
     $('announcement').textContent=String(config.notice||'').slice(0,160)
     // Updating this line must not reset a draft, a search or a date picker.
     const el=document.querySelector('.valuation')

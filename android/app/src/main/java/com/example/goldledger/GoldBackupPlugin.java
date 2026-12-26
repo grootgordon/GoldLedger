@@ -245,6 +245,7 @@ public class GoldBackupPlugin extends Plugin {
     }
     private static JSObject result(JSONObject json)throws Exception{return new JSObject(json.toString());}
     @PluginMethod public void save(PluginCall call){
+        if(BuildConfig.ONLINE){call.reject("联网版不支持本机账本");return;}
         try{
             File src=live(),out=archive();noJournal(src);
             JSONObject m=manifest(src,inspect(src));clear(out);makeArchive(src,out,m);
@@ -281,6 +282,7 @@ public class GoldBackupPlugin extends Plugin {
         }catch(Exception e){call.reject("保存或读回校验失败："+e.getMessage());}finally{source.delete();}
     }
     @PluginMethod public void pick(PluginCall call){
+        if(BuildConfig.ONLINE){call.reject("联网版不支持本机账本");return;}
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         getBridge().executeOnMainThread(()->{try{startActivityForResult(call,i,"picked");}catch(Exception e){call.reject("无法选择备份："+e.getMessage());}});
     }
@@ -301,6 +303,7 @@ public class GoldBackupPlugin extends Plugin {
     }
     @PluginMethod public void discard(PluginCall call){try{clearStage(stage());call.resolve();}catch(Exception e){call.reject("无法清理暂存："+e.getMessage());}}
     @PluginMethod public void activate(PluginCall call){
+        if(BuildConfig.ONLINE){call.reject("联网版不支持本机账本");return;}
         try{
             File current=live(),staged=stage(),old=rollback(),temp=new File(old.getPath()+".tmp");
             noJournal(current);noJournal(staged);inspect(staged);
@@ -312,6 +315,7 @@ public class GoldBackupPlugin extends Plugin {
         }catch(Exception e){call.reject("未替换账本："+e.getMessage());}
     }
     @PluginMethod public void rollback(PluginCall call){
+        if(BuildConfig.ONLINE){call.reject("联网版不支持本机账本");return;}
         try{
             File old=rollback(),current=live(),temp=stage();
             check(old.isFile(),"No previous ledger");noJournal(current);inspect(old);clearStage(temp);copyFile(old,temp);

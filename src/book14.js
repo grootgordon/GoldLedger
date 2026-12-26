@@ -10,16 +10,20 @@ const buyerOf=r=>r.buyer??directory.legacyBuyers?.[r.customer]
 const tradeParty=r=>r.t===0?r.a:r.t===5?buyerOf(r):null
 const kinds=['采购','转存','存入','取出','兑换','销售','自用'],codes=['CG','ZC','CR','QC','XF','XS','ZY']
 const demo=[],zero=()=>acc.map(()=>0)
-let demoEnabled=false;try{demoEnabled=localStorage.getItem('gold-demo-visible')==='1'}catch{}
+const serverOnly=!!GoldNative.serverOnly
+let demoEnabled=false;if(!serverOnly)try{demoEnabled=localStorage.getItem('gold-demo-visible')==='1'}catch{}
+// local distinguishes writable ledgers from the disposable demo.
+let online=null
+const activeStore=async()=>serverOnly?online:GoldNative.open()
 let local=false,opening=zero(),revision=0,db,writing=false,switching=false
 let remindEvidence=false
-try{remindEvidence=localStorage.getItem('evidence-reminders')==='1'}catch{}
+if(!serverOnly)try{remindEvidence=localStorage.getItem('evidence-reminders')==='1'}catch{}
 function toggleReminders(enabled){
   remindEvidence=enabled
-  try{localStorage.setItem('evidence-reminders',enabled?'1':'0')}catch{}
+  if(!serverOnly)try{localStorage.setItem('evidence-reminders',enabled?'1':'0')}catch{}
   render()
 }
-const operatorName='老板'
+let operatorName='老板'
 let data=demo,account=-1,filter='全部',date='2026-12-24',timer,staged=[],busy=false
 const g=v=>((v||0)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}),money=v=>v==null?'未填':'¥'+(v/100).toLocaleString('en-US',{minimumFractionDigits:2}),now=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16)
 function buildRow(t,d,a,b,w,note='',price=null,total=null){return {i:data.length,id:codes[t]+d.slice(2).replaceAll('-','')+'-'+String(data.length+1).padStart(3,'0'),t,d,a,b,w,note,price,total,pays:[],files:[],logs:[]}};function add(...args){let r=buildRow(...args);data.push(r);return r}
@@ -90,7 +94,7 @@ else pic='<div class="sample"><b>'+displayName(r.b)+' · 对话示例</b><div cl
 pop(esc(f.type),pic+'<div class="block">'+kv('关联单号',r.id)+kv('来源',f.src)+kv('上传人',f.who)+kv('上传时间',f.time)+kv('说明',f.note||'—')+'</div>',btn('返回单据','detail('+i+')','primary grow'))}
 function zoom(b){let img=b.previousElementSibling;img.style.maxHeight=img.style.maxHeight?'':'none';img.style.width=img.style.width?'':'180%';img.style.maxWidth='none'}
 function attach(i,j){staged=[];let pay=j>=0,r=data[i];if(!canAttach(r,j))return
-pop(pay?r.t===5?'补收款凭证':'补付款凭证':'补业务图片','<div class="summary">'+subject(r)+' · '+g(r.w)+' 克<div class="sub">'+r.id+(pay?' · 第 '+(j+1)+' 笔 '+money(r.pays[j].amount):'')+'</div></div><div class="block"><p>将微信聊天截图或单据照片存到相册，再从这里选择。</p><small>'+(local?'仅存本机，建议先遮挡敏感资料。':'仅选测试图，')+'JPG、PNG 或 WebP，每张 ≤ 10 MB，最多 9 张。</small><label class="upload">'+icon('up')+'选择相册或本地图片<input hidden style="display:none" id="pick" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="center">'+(local?'':btn(pay?'使用示例回单':'使用示例微信图','sampleImage()'))+'</div><div id="images"></div><div id="err" class="error" role="status"></div></div><div class="grid block"><label>图片类型<select id="typ">'+(pay?r.t===5?'<option>收款截图</option><option>收款凭证</option>':'<option>付款凭证</option><option>银行回单</option>':'<option>微信确认</option><option>转存单</option><option>称重单</option><option>其他业务单据</option>')+'</select></label><label>图片来源<select id="src"><option>微信</option><option>银行 App</option><option>单据照片</option><option>其他</option></select></label><label class="full">补充说明（选填）<textarea id="caption" rows="2" maxlength="120" placeholder="例如，对方在微信中确认收到旧料"></textarea></label></div>',btn('取消','detail('+i+')')+btn('保存凭证','saveFiles('+i+','+j+')','primary grow'))
+pop(pay?r.t===5?'补收款凭证':'补付款凭证':'补业务图片','<div class="summary">'+subject(r)+' · '+g(r.w)+' 克<div class="sub">'+r.id+(pay?' · 第 '+(j+1)+' 笔 '+money(r.pays[j].amount):'')+'</div></div><div class="block"><p>将微信聊天截图或单据照片存到相册，再从这里选择。</p><small>'+(online?'保存时上传至企业服务，建议先遮挡敏感资料。':local?'仅存本机，建议先遮挡敏感资料。':'仅选测试图，')+'JPG、PNG 或 WebP，每张 ≤ 10 MB，最多 9 张。</small><label class="upload">'+icon('up')+'选择相册或本地图片<input hidden style="display:none" id="pick" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="center">'+(local?'':btn(pay?'使用示例回单':'使用示例微信图','sampleImage()'))+'</div><div id="images"></div><div id="err" class="error" role="status"></div></div><div class="grid block"><label>图片类型<select id="typ">'+(pay?r.t===5?'<option>收款截图</option><option>收款凭证</option>':'<option>付款凭证</option><option>银行回单</option>':'<option>微信确认</option><option>转存单</option><option>称重单</option><option>其他业务单据</option>')+'</select></label><label>图片来源<select id="src"><option>微信</option><option>银行 App</option><option>单据照片</option><option>其他</option></select></label><label class="full">补充说明（选填）<textarea id="caption" rows="2" maxlength="120" placeholder="例如，对方在微信中确认收到旧料"></textarea></label></div>',btn('取消','detail('+i+')')+btn('保存凭证','saveFiles('+i+','+j+')','primary grow'))
 $('pick').onchange=e=>{readFiles([...e.target.files]);e.target.value=''}}
 function sampleImage(){if(!staged.some(x=>!x.url)&&staged.length<9){staged.push({});if($('typ').options.length===2)$('src').value='银行 App';paint()}else $('err').textContent='已选择示例或达到 9 张上限。'}
 function paint(){$('images').innerHTML=staged.map((f,k)=>'<div class="file">'+(f.url?'<img src="'+f.url+'" alt="测试图">':icon('file'))+'<div class="grow">'+esc(f.name||'示例凭证')+'</div>'+btn('移除','staged.splice('+k+',1);paint()','plain compact')+'</div>').join('');$('err').textContent=''}
