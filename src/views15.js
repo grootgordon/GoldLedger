@@ -5,6 +5,8 @@ Object.assign(shapes,{
  label:'M3 3h9l10 10-9 9L3 12ZM9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
  buy:'M3 9h18v12H3zM8 9V7a4 4 0 0 1 8 0v2m-7 6h6m-3-3v6',
  move:'M3 7h17l-4-4M21 17H4l4 4',
+ pickup:'M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6',
+ deposit:'M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6',
  swap:'m2 9 5-6h10l5 6-10 12L2 9h20M12 3 8 9l4 12 4-12-4-6',
  sell:'M3 5h2l3 11h11l3-8H7M9 20h.3M18 20h.3M14 1v5m-2-2 2 2 2-2',
  more:'M5 12h.2M12 12h.2M19 12h.2'
@@ -80,8 +82,9 @@ function actionPanel(pending){
   const home=account<0
   let bar=''
   if(canPost()&&vendorIds().length){
-    const actions=[['记采购','buy','create(0,account,true)'],['记销售','sell','create(5,account,true)'],['记转存','move','create(1,account,true)'],
-      ['自用','shop','create(6,account,true)'],
+    const actions=[['记采购','buy','create(0,account,true)'],['记销售','sell','create(5,account,true)'],
+      ['提金','pickup','pickupMenu(this)'],['记转存','move','create(1,account,true)'],
+      ['账外存入','deposit','create(2,account,true)'],['自用','shop','create(6,account,true)'],
       ['兑换','swap','create(4,account,true)'],['更多','more','extraActions(this)']]
     bar='<div class="actions">'+actions.map(([txt,img,act])=>btn(icon(img)+txt,act,'mid')).join('')+'</div>'
   }
@@ -91,27 +94,39 @@ function actionPanel(pending){
   return bar+'<div class="grid">'+btn('本卡对账','statement()','action'+(isParty(account)?'':' full'))+
     (isParty(account)?btn('买卖往来','partyDetail(account)','action'):'')+'</div>'+'<div class="bar wrap tagline"><div class="row wrap grow">'+labels+btn(icon('label')+' 编辑存料卡','editLabels(account)','compact edit-vendor')+'</div>'+(pending?btn('待补凭证 '+pending+' 笔','due()','compact pending'):'')+'</div>'
 }
+function bookingMenu(anchor,title,choices,context='',note=''){
+  const items=choices.map(([label])=>label)
+  const fallback=()=>{
+    pop(title,(context?'<div class="summary">'+esc(context)+'</div>':'')+
+      items.map(item=>'<button type="button" class="action">'+esc(item)+'</button>').join('')+
+      (note?'<p class="note">'+esc(note)+'</p>':''))
+    dlg.querySelectorAll('.action').forEach((button,i)=>button.onclick=choices[i][1])
+  }
+  return nativeMenu(anchor,{title:context||title,items},i=>choices[i][1](),fallback)
+}
+function pickupMenu(anchor){
+  if(!canPost())return
+  const choices=[]
+  if(account<0?vendorIds().some(isParty):isParty(account)){
+    choices.push(['提回本店 · 总量不变',()=>create(TO_SHOP,account,true)])
+  }
+  choices.push(
+    ['转存他处或送加工暂存',()=>create(1,account,true)],
+    ['直接销售 · 登记应收',()=>create(5,account,true)],
+    ['加工或自用 · 只扣耗料',()=>create(6,account,true)],
+    ['转到账外 · 减少总量',()=>create(3,account,true)])
+  return bookingMenu(anchor,'提金去向',choices)
+}
 function extraActions(anchor){
   if(!canPost())return
   const home=account<0
-  const items=['存入 · 账外黄金','取出 · 提走实物']
-  const actions=[()=>create(2,account,true),()=>create(3,account,true)]
-  if(home){
-    items.push('记一笔 · 全部类型')
-    actions.push(()=>create())
-  }else{
-    items.push('对账 · 按日期核对','编辑存料卡','直送采购 · 卖方未挂账')
-    actions.push(()=>statement(),()=>editLabels(account),()=>create(DIRECT))
-  }
+  const choices=[['账外取出 · 减少总量',()=>create(3,account,true)]]
+  if(home)choices.unshift(['记一笔 · 全部类型',()=>create()])
+  else choices.push(['对账 · 按日期核对',()=>statement()],['编辑存料卡',()=>editLabels(account)],
+    ['直送采购 · 卖方未挂账',()=>create(DIRECT)])
   const title=home?'更多记账方式':'更多操作'
   const context=home?'':acc[account]+' · 结存 '+grams(balances(date)[account])+' 克'
-  const fallback=()=>{
-    pop(title,(home?'':'<div class="summary">'+esc(context)+'</div>')+
-      items.map(item=>'<button type="button" class="action">'+item+'</button>').join('')+
-      (home?'':'<p class="note">直送采购选实际卖方，库存只增加到这张卡，无需另记转存。</p>'))
-    dlg.querySelectorAll('.action').forEach((button,i)=>button.onclick=actions[i])
-  }
-  return nativeMenu(anchor,{title:context||title,items},i=>actions[i](),fallback)
+  return bookingMenu(anchor,title,choices,context,home?'提回店里请用「提金 → 提回本店」。':'直送采购选实际卖方，库存只增加到收料卡，无需另记转存。')
 }
 function statement(){
   const start=data.filter(r=>diff(r,account)).map(r=>r.d).filter(d=>d<=date).sort()[0]||date
@@ -191,6 +206,7 @@ function list(){
 function guide(){
   pop('使用说明','<div class="summary"><h3>买卖看往来方，库存看存料卡</h3>每家公司或个人建一次档案，就能向对方买料、卖料。身份类型可后补。</div>'+
     '<div class="block"><h3>采购与回收</h3>金料拿回店内，先建「本店库存」。记采购时选入库卡和卖方。留在卖方处时可选其存料卡，直接送到另一处则选实际收料卡。只记一单。已付款可分次登记。</div>'+
+    '<div class="block"><h3>提金去向</h3>提回本店或送加工暂存只记一笔转存，总量不变。直接交给买家只记销售。加工耗料按实际消耗记自用。只有离开本账且未另记扣料的黄金才选「转到账外」。</div>'+
     '<div class="block"><h3>销售与自用</h3>记销售时选扣料卡和买方，保存后按实际到账登记收款。在「往来方」里查看双方的买卖和待收待付。店内消耗点「自用」。无需重复记取出。</div>'+
     '<div class="block"><h3>存料与对账</h3>公司或个人代为保管金料，可在往来明细点「编辑档案」开通存料卡。首页长按存料卡拖动，松手自动保存。也可点「排序」置顶或恢复默认，点「保存顺序」生效。变更存放位置用转存，两张卡只记一单。卡内「本卡对账」核对克重，「买卖往来」核对货款。停用后保留结存和旧单。</div>'+
     (online?'':'<div class="notice">示例数据刷新复原。本机账本请定期备份到设备外。上传、恢复均需主动操作。</div>'),btn('知道了','dlg.close()','primary grow'))

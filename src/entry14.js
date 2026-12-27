@@ -1,12 +1,15 @@
-// Direct delivery is a form mode only. It still posts one purchase.
-const DIRECT=7
+// Form modes only. Direct delivery posts one purchase, pickup posts one transfer.
+const DIRECT=7,TO_SHOP=8
+const entryKinds=kinds.map((name,i)=>i===3?'账外取出':i===2?'账外存入':name)
 let entry
 function create(type=0,source=account,quick=false,weightMg=0,party=-1){
   if(source>=0&&!activeVendor(source))return
   if(masked){pop('已隐藏数字','记账前需要显示克重，以便核对余额。',btn('取消','dlg.close()')+btn('显示并记账','masked=false;render();create('+[type,source,quick,weightMg,party]+')','primary'));return}
+  const toShop=type===TO_SHOP
+  if(toShop)type=1
   const ids=vendorIds()
   if(!ids.length)return editLabels(-1,i=>create(type,i,quick,weightMg,party),party>=0?'建立库存后继续':'新增存料卡',party>=0)
-  if(ids.length===1&&type===1){
+  if(ids.length===1&&type===1&&!toShop){
     return editLabels(-1,i=>{
       create(type,ids[0],quick,weightMg)
       $('target').value=String(i)
@@ -14,21 +17,21 @@ function create(type=0,source=account,quick=false,weightMg=0,party=-1){
     },'添加转入方')
   }
   const fixed=source!==-1
-  entry={type,source:type===1?-1:source,locked:false,full:false,manual:false}
+  entry={type,toShop,source:type===1?-1:source,locked:false,full:false,manual:false}
   const day=currentDay()
-  const headline=fixed||quick?(type===DIRECT?'直送采购':'记'+kinds[type]):'记一笔'
+  const headline=toShop?'提回本店':fixed||quick?(type===DIRECT?'直送采购':'记'+entryKinds[type]):'记一笔'
   const dayInput='<label class="entry-day bar full">日期<input id="day" type="date" required min="2000-01-01" max="'+day+'" value="'+day+'"></label>'
-  const category=fixed||quick?'':'<div class="full"><label class="kind-title">业务类型</label><input type="hidden" id="kind" value="'+type+'"><div class="kind-grid" role="group" aria-label="业务类型">'+kinds.map((n,i)=>'<button type="button" class="kind-choice" aria-pressed="'+(i===type)+'" onclick="changeKind('+i+')"><span class="kind-symbol" aria-hidden="true">'+['＋','⇄','↓','↑','◇','¥','↗'][i]+'</span>'+n+'</button>').join('')+'</div></div>'
+  const category=fixed||quick?'':'<div class="full"><label class="kind-title">业务类型</label><input type="hidden" id="kind" value="'+type+'"><div class="kind-grid" role="group" aria-label="业务类型">'+entryKinds.map((n,i)=>'<button type="button" class="kind-choice" aria-pressed="'+(i===type)+'" onclick="changeKind('+i+')"><span class="kind-symbol" aria-hidden="true">'+['＋','⇄','↓','↑','◇','¥','↗'][i]+'</span>'+n+'</button>').join('')+'</div></div>'
   formOpen(headline,category+(date!==day?'<p class="notice full">正在查看历史余额，这笔默认记在 '+day+'。</p>':'')+
     '<div class="grid full" id="parties"></div>'+
     '<div id="numbers" class="full">'+
       '<div class="amount-line"><label id="weightLabel" for="weight"></label><input id="weight" type="text" inputmode="decimal" required placeholder="0.000"><span>克</span></div>'+
-      '<div id="outgoing"></div><button type="button" class="compact" id="useAll" hidden onclick="fillAll()">全部转出</button>'+
+      '<div id="outgoing"></div>'+
       '<div id="prices">'+
         '<div class="amount-line"><label for="price">单价</label><input id="price" type="text" placeholder="选填" inputmode="decimal" enterkeyhint="done"><span>元/克</span></div>'+
         '<div class="amount-line total-box"><label for="amount">总金额</label><input id="amount" type="text" placeholder="自动计算" inputmode="decimal" aria-describedby="estimate"><span>元</span></div>'+
         '<div class="bar wrap"><div id="estimate" aria-live="polite"></div><button id="autoAmount" type="button" onclick="restoreAmount()" hidden>恢复自动计算</button></div>'+
-      '</div></div>'+
+      '</div><button type="button" class="compact" id="useAll" hidden onclick="fillAll()">全部转出</button></div>'+
     '<label class="full" id="exchange">兑换用途<select id="purpose"><option>换首饰</option><option>换金条</option><option>其他兑换</option></select></label>'+
     '<label class="full" id="useLine">自用用途<select id="usePurpose"><option>店内用料</option><option>加工用料</option><option>样品用料</option><option>其他自用</option></select></label>'+
     '<div class="full" id="effect"></div><div class="full" id="checks"></div>'+
@@ -40,6 +43,7 @@ function create(type=0,source=account,quick=false,weightMg=0,party=-1){
   $('form').classList.add('booking')
   mountKindChoice()
   attachPad()
+  $('numericHint').insertAdjacentHTML('beforebegin','<div id="stockPreview" role="status"></div>')
   $('amount').onblur=()=>{if(!val('amount')&&entry.manual)restoreAmount()}
   $('numbers').onkeydown=e=>{
     if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return
@@ -76,7 +80,7 @@ function cancelEntry(){
 }
 function mountKindChoice(){
   const group=dlg.querySelector('.kind-grid')
-  if(group)mountChoice(group,'业务类型',kinds,entry.type,changeKind)
+  if(group)mountChoice(group,'业务类型',entryKinds,entry.type,changeKind)
 }
 function changeKind(i){
   if(entry.type===i)return
@@ -114,17 +118,28 @@ function otherVendor(id){
   return id==='target'?sourceId():$('target')?num('target'):null
 }
 const partyField=id=>id==='buyer'||id==='seller'||entry.type===DIRECT&&id==='target'
+// 提回本店只限制选卡范围，仍由原转存单完成两卡记账。
+function eligibleStock(id,i){
+  return activeVendor(i)&&(!entry.toShop||isParty(i)===(id==='source'))
+}
+function needsShop(){return entry.toShop&&!vendorIds().some(i=>!isParty(i))}
 function openSupplier(id){
   closePad()
   pickField=id;pickTag=-1
-  const party=partyField(id)?'往来方':'存料卡'
+  const party=entry.toShop&&id==='target'?'本店库存卡':partyField(id)?'往来方':'存料卡'
   picker.setAttribute('aria-label','选择'+party)
   picker.innerHTML='<div class="pickhead"><div class="bar"><h2>'+$(id+'Title').textContent+'</h2>'+btn('＋ 新增','quickVendor()','compact')+''+btn('取消','closeSupplier()','plain compact')+'</div><div class="picksearch">'+icon('search')+'<input id="pickSearch" type="search" autocomplete="off" placeholder="名称、拼音或首字母" aria-label="搜索'+party+'"  oninput="drawSuppliers()"></div><div class="picktags" id="pickTags"></div></div><div class="picklist" id="pickList" role="list"></div>'
-  if(!picker.open)picker.showModal();drawSuppliers()
+  if(!picker.open)picker.showModal()
+  if(id==='target'&&needsShop())return quickVendor()
+  drawSuppliers()
 }
 function quickVendor(){
-  const name=val('pickSearch'),party=partyField(pickField)?'往来方':'存料卡'
-  picker.innerHTML='<div class="pickhead"><h2>新增'+party+'</h2>'+field('quickName',party+'名称','text','maxlength="48" autocomplete="off" value="'+esc(name)+'"')+profileField('未分类',!partyField(pickField),false,'quickType')+'<div class="error" id="pickError"></div><div class="bar">'+btn('返回','openSupplier(pickField)')+btn('保存并选用','saveQuickVendor()','primary')+'</div></div>'
+  const shop=entry.toShop&&pickField==='target'
+  const firstShop=shop&&needsShop()
+  const name=val('pickSearch')||(firstShop?'本店库存':'')
+  const party=shop?'本店库存卡':partyField(pickField)?'往来方':'存料卡'
+  const profile=profileField(shop?'本店':'未分类',!entry.toShop&&!partyField(pickField),shop,'quickType')
+  picker.innerHTML='<div class="pickhead"><h2>新增'+party+'</h2>'+field('quickName',party+'名称','text','maxlength="48" autocomplete="off" value="'+esc(name)+'"')+profile+'<div class="error" id="pickError"></div><div class="bar">'+(firstShop?btn('取消','closeSupplier()'):btn('返回','openSupplier(pickField)'))+btn('保存并选用','saveQuickVendor()','primary')+'</div></div>'
   $('quickName').focus()
 }
 async function saveQuickVendor(){
@@ -163,7 +178,7 @@ function drawSuppliers(){
   const current=balances(val('day'))
   drawPickTags('存料卡标签',directory.labels)
   const ids=vendorIds().filter(i=>{
-    if(entry.type===DIRECT&&pickField==='target'&&!isParty(i))return false
+    if(!eligibleStock(pickField,i))return false
     const name=acc[i],k=pinyinOf(name)
     return i!==exclude&&(pickTag===-1||directory.links[i]?.includes(pickTag))&&(!q||[name.toLowerCase().replace(/\s/g,''),k.full,k.initial].some(x=>x.includes(q)))
   })
@@ -191,7 +206,7 @@ function chooseSupplier(i){
   if(partyField(pickField)){
     if(!activeParty(i)||entry.type===DIRECT&&i===sourceId())return
     entry.partyChosen=true
-  }else if(!activeVendor(i)||i===otherVendor(pickField))return
+  }else if(!eligibleStock(pickField,i)||i===otherVendor(pickField))return
   if(pickField==='source'&&entry.full&&sourceId()!==i){
     $('weight').value='';entry.full=false
   }
@@ -206,17 +221,23 @@ function buildFields(initial=-1){
     ['采购入库卡','从这里转出','存入','取出','兑换','销售扣料','自用扣料','直接收料方'][type]
   $('form').classList.toggle('transfer',type===1)
   $('outgoing').innerHTML=''
-  $('parties').innerHTML=type===1?vendorControl('target','转入方'):
+  $('parties').innerHTML=type===1?vendorControl('target',entry.toShop?'本店库存卡':'转入方'):
     vendorControl('source',title,source>=0)+(type===DIRECT?vendorControl('target','实际卖方'):'')
   if(type===5)$('parties').insertAdjacentHTML('beforeend',vendorControl('buyer','卖给谁 · 买方'))
   if(type===0)$('parties').insertAdjacentHTML('beforeend',vendorControl('seller','向谁买料 · 卖方'))
   if(type===1){
     $('outgoing').innerHTML=vendorControl('source','转出方')
     if(initial>=0)$('source').value=String(initial)
+    if(entry.toShop){
+      for(const id of ['target','source']){
+        const ids=vendorIds().filter(i=>eligibleStock(id,i))
+        if(ids.length===1)$(id).value=String(ids[0])
+      }
+    }
   }
   if(type!==1&&source<0&&vendorIds().length===1)$('source').value=String(vendorIds()[0])
   if(type===0&&activeParty(sourceId()))$('seller').value=sourceId()
-  $('weightLabel').textContent=type===4?'实际扣料':type===1?'转存克重':'克重'
+  $('weightLabel').textContent=entry.toShop?'提金克重':type===4?'实际扣料':type===1?'转存克重':'克重'
   $('prices').hidden=![0,5,DIRECT].includes(type)
   $('amount').required=type===5
   $('useLine').hidden=type!==6
@@ -226,8 +247,9 @@ function buildFields(initial=-1){
   $('price').disabled=$('amount').disabled=$('prices').hidden
   $('exchange').hidden=type!==4
   $('materialLine').hidden=$('prices').hidden
-  $('tip').textContent=['向个人回收或向公司采购都在这里记。只增加所选存料卡的结存。带回店内请选择本店库存。','两家只记一笔，总克重不变。这里只记账。','仅记账外已有的黄金。从其他家转来请用转存。','提走实物后扣减这家的结存。','只记实际扣掉的黄金，不含工费。','从所选账户扣料。应收必填，保存后登记实收，请勿重复记取出。','自用会减少全账结存，不产生销售额。仅更换存放地点请用转存。','仅用于卖方未挂账、直接交给收料方的采购。'][type]
-  dlg.querySelector('[form="form"]').textContent='保存'+(type===DIRECT?'直送采购':kinds[type])
+  $('tip').textContent=['向个人回收或向公司采购都在这里记。只增加所选存料卡的结存。带回店内请选择本店库存。','两家只记一笔，总克重不变。这里只记账。','仅记账外已有的黄金。从其他家转来请用转存。','只记离开本账的黄金。提回店内用转存，销售和自用请勿重复扣料。','只记实际扣掉的黄金，不含工费。','从所选账户扣料。应收必填，保存后登记实收，请勿重复记取出。','自用会减少全账结存，不产生销售额。仅更换存放地点请用转存。','仅用于卖方未挂账、直接交给收料方的采购。'][type]
+  $('useAll').textContent=entry.toShop||type===3?'全部提金':type===1?'全部转出':'全部扣料'
+  dlg.querySelector('[form="form"]').textContent='保存'+(type===DIRECT?'直送采购':entryKinds[type])
   recalc()
 }
 function fillAll(){
@@ -240,7 +262,7 @@ function fillAll(){
 function draftRow(){
   const n=sourceId(),other=$('target')?num('target'):null,t=entry.type
   const w=Math.round(num('weight')*1000)
-  if(!val('day')||n===null||!activeVendor(n)||!Number.isSafeInteger(w)||w<=0||(t===1&&(!activeVendor(other)||other===n)))return null
+  if(!val('day')||n===null||!eligibleStock('source',n)||!Number.isSafeInteger(w)||w<=0||(t===1&&(!eligibleStock('target',other)||other===n)))return null
   const note=t===4||t===6?[val(t===4?'purpose':'usePurpose'),val('note')].filter(Boolean).join(' · '):val('note')
   const r=buildRow(t===DIRECT?0:t,val('day'),t===DIRECT?other:n,t===1?other:n,w,note,$('prices').hidden?null:num('price'),!$('prices').hidden&&val('amount')?Math.round(num('amount')*100):null)
   if(t===5){
@@ -304,7 +326,13 @@ function recalc(){
     input.closest('.amount-line').classList.toggle('has-value',!!input.value)
     input.classList.toggle('long-number',input.value.length>8)
   }
-  $('useAll').hidden=!(entry.type===1&&a!==null&&base[a]>0)
+  $('useAll').hidden=!([1,3,5,6].includes(entry.type)&&a!==null&&base[a]>0)
+  const preview=$('stockPreview')
+  preview.textContent=entry.type===3?'转到账外会减少全账库存':entry.toShop?'提回本店 · 全账总量不变':''
+  preview.classList.toggle('leaving',entry.type===3)
+  if(target===null&&needsShop()){
+    $('targetBtn').querySelector('.vendor-name').textContent='＋ 建立本店库存'
+  }
 
   $('effect').innerHTML=''
   const warnings=[]
@@ -312,6 +340,10 @@ function recalc(){
     const ids=r.t===1?[r.a,r.b]:[r.b]
     const total=base.reduce((s,n)=>s+n,0)
     const net=ids.reduce((n,i)=>n+diff(r,i),0)
+    if(r.t===1||net<0){
+      const label=r.t===1?'转存后全账':r.t===3?'转到账外后全账':kinds[r.t]+'后全账'
+      preview.textContent=label+' '+g(total+net)+' 克'+(net===0?' · 不变':'')
+    }
     let html='<div class="summary impact"><h3>保存后</h3>'
     for(const i of ids){
       const before=base[i],after=before+diff(r,i)
@@ -329,6 +361,10 @@ function recalc(){
     $('effect').innerHTML=html+'</div>'
     const dup=data.find(x=>!x.voided&&x.t===r.t&&x.d===r.d&&x.w===r.w&&x.a===r.a&&x.b===r.b&&tradeParty(x)===tradeParty(r))
     if(dup)warnings.push('已有同日、同方向、同重量的单据 '+dup.id+'，确认这是另一笔。')
+    // Only compare outgoing stock. A transfer into this card is not a second deduction.
+    const withdrawal=diff(r,a)<0&&data.find(x=>x.d===r.d&&x.w===r.w&&
+      (r.t===3?x.t!==3:x.t===3)&&diff(x,a)<0)
+    if(withdrawal)warnings.push('同日这张卡已有'+kinds[withdrawal.t]+'单 '+withdrawal.id+' 扣减 '+g(r.w)+' 克。若是同一批，请勿重复扣料。确认这是另一笔。')
   }
   if(entry.type===DIRECT)warnings.push('卖方没有记存料，这笔业务没有另记采购或转存。')
   const key=JSON.stringify(warnings)
@@ -468,6 +504,15 @@ function attachPad(){
   })
   $('form').addEventListener('invalid',e=>{
     if(!box.contains(e.target))closePad()
+    // The WebView's validation bubble can cover the explanation and buttons.
+    // Show the entire first unchecked warning after the keyboard closes.
+    if($('checks').contains(e.target)){
+      e.preventDefault()
+      const first=Array.from($('form').elements).find(el=>el.willValidate&&!el.validity.valid)
+      if(e.target!==first)return
+      e.target.focus({preventScroll:true})
+      e.target.closest('label').scrollIntoView({block:'center'})
+    }
   },true)
 }
 function closePad(){

@@ -1309,3 +1309,128 @@ test('联网端不打开本机库，取消重连、断网、刷新和退出均�
  assert.equal(w.localStorage.length,0)
  assert.equal(opened,0)
 })
+
+test('提回本店从空库存卡开始，取消建卡保留草稿，保存只写一张转存单',async t=>{
+ const {w,get,store,input}=await pageFixture(t,false)
+ const api=w.api
+ api.editLabels(-1);input('vendor','示例甲');input('initialMg','100');await api.saveLabels()
+ await w.pickupMenu(get('top').querySelector('.actions button'))
+ get('pop').querySelector('.action').click()
+ assert.equal(api.sourceId(),0)
+ assert.match(get('targetBtn').textContent,/建立本店库存/)
+ input('weight','30');input('note','提回')
+ api.openSupplier('target')
+ assert.equal(get('quickName').value,'本店库存')
+ assert.equal(get('quickType').options.length,1)
+ assert.equal(get('quickType').value,'本店')
+ w.handleLedgerBack()
+ assert.equal(get('weight').value,'30')
+ assert.equal(get('target').value,'')
+ api.openSupplier('target');await api.saveQuickVendor()
+ assert.equal(get('target').value,'1')
+ assert.equal(get('note').value,'提回')
+ assert.match(get('stockPreview').textContent,/100.000 克 · 不变/)
+ assert.equal(get('useAll').textContent,'全部提金')
+ api.fillAll();assert.equal(get('weight').value,'100.000')
+ input('weight','30')
+ await Promise.all([api.submitEntry(),api.submitEntry()])
+ const {rows,directory}=await store.read()
+ assert.equal(directory.profiles[1].type,'本店')
+ assert.equal(rows.length,1)
+ assert.deepEqual([rows[0].t,rows[0].a,rows[0].b,rows[0].w],[1,0,1,30000])
+ assert.deepEqual([...api.balances(api.today())],[70000,30000])
+ api.stockReport()
+ assert.match(get('report').textContent,/期末净结存100.000 克/)
+ api.voidForm(0);input('why','更正');get('form').requestSubmit()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual([...api.balances(api.today())],[100000,0])
+ assert.equal((await store.read()).rows[0].voided,'更正')
+})
+
+test('提金原生菜单取消和迟到回调无效，多张本店卡只列启用的本店，全部提金换卡清空',async t=>{
+ const {w,get,input,choose,store}=await pageFixture(t,false)
+ const api=w.api
+ for(const [name,type] of [['甲','公司'],['乙','个人'],['库存甲','本店'],['库存乙','本店'],['停用库存','本店']]){
+   api.editLabels(-1);input('vendor',name);input('profileType',type);input('initialMg','1.234');await api.saveLabels()
+ }
+ await api.removeVendor(4)
+ const open=()=>w.pickupMenu(get('top').querySelector('.actions button'))
+ w.GoldNative.choose=async()=>({index:-1})
+ await open()
+ assert.equal(get('pop').open,false)
+ let done
+ w.GoldNative.choose=()=>new Promise(resolve=>{done=resolve})
+ const pending=open()
+ api.showAccount(1);done({index:0});await pending
+ assert.equal(get('pop').open,false)
+ w.GoldNative.choose=async options=>{
+   assert.equal(options.title,'提金去向')
+   return {index:0}
+ }
+ await open()
+ assert.equal(api.sourceId(),1)
+ assert.equal(get('target').value,'')
+ api.openSupplier('target')
+ assert.equal(get('pickList').querySelectorAll('.pickitem').length,2)
+ api.chooseSupplier(0);api.chooseSupplier(4)
+ assert.equal(get('target').value,'')
+ api.chooseSupplier(2)
+ api.fillAll();assert.equal(get('weight').value,'1.234')
+ choose('source',0);assert.equal(get('weight').value,'')
+ api.fillAll();input('day','2024-01-01');assert.equal(get('weight').value,'')
+ input('weight','1')
+ get('target').value='1'
+ await api.submitEntry()
+ assert.equal((await store.read()).rows.length,0)
+ get('pop').close()
+ api.showAccount(2)
+ let items
+ w.GoldNative.choose=async options=>{items=options.items;return {index:-1}}
+ await open()
+ assert.ok(items.every(item=>!item.includes('提回本店')))
+})
+
+test('账外取出与转存、销售、兑换或自用重复扣料须再次核对，作废或换卡后不误报',async t=>{
+ const {w,get,input,choose,store}=await pageFixture(t,false)
+ const api=w.api
+ for(const name of ['示例甲','示例乙']){
+   api.editLabels(-1);input('vendor',name);input('initialMg','50');await api.saveLabels()
+ }
+ api.showAccount(0)
+ const pick=async label=>{
+   w.GoldNative.choose=async({items})=>({index:items.findIndex(s=>s.startsWith(label))})
+   await w.pickupMenu(get('top').querySelector('.actions button'))
+ }
+ await pick('转到账外')
+ assert.equal(get('useAll').hidden,false)
+ api.fillAll();assert.equal(get('weight').value,'50.000')
+ input('weight','10')
+ assert.match(get('stockPreview').textContent,/转到账外后全账 90.000 克/)
+ await api.submitEntry()
+ for(const label of ['转存他处','加工或自用','兑换','直接销售']){
+   get('pop').close()
+   if(label==='兑换')api.create(4,0,true)
+   else await pick(label)
+   if(label==='转存他处')choose('target',1)
+   if(label==='直接销售'){choose('buyer',1);input('price','820')}
+   input('weight','10')
+   assert.match(get('checks').textContent,/取出单 QC.*请勿重复扣料/)
+   await api.submitEntry()
+   assert.equal((await store.read()).rows.length,1)
+   input('weight','10.001')
+   assert.equal(get('checks').textContent,'')
+ }
+ input('weight','10')
+ get('checks').querySelector('input').checked=true
+ await api.submitEntry()
+ assert.deepEqual([...api.balances(api.today())],[30000,50000])
+ assert.equal(api.tradeSummary(api.today()).all.sell.due,820000)
+ api.create(3,1,true);input('weight','10')
+ assert.equal(get('checks').textContent,'')
+ api.voidForm(0);input('why','重复取出');get('form').requestSubmit()
+ await new Promise(resolve=>setImmediate(resolve))
+ api.create(3,0,true);input('weight','10')
+ assert.match(get('checks').textContent,/销售单 XS/)
+ api.create(6,0,true);input('weight','10')
+ assert.equal(get('checks').textContent,'')
+})
