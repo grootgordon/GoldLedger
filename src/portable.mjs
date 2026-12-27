@@ -120,3 +120,19 @@ export async function unpackBook(bytes){
   if(book.directory.archived===undefined)book.directory.archived=[]
   return {book,created:body.created,summary:validateBook(book)}
 }
+
+// A valid file may belong to another ledger with identical totals and revision.
+// Compare a validated export against the current snapshot, including each original.
+export async function matchesPortable(store,revision,book){
+  const current=await store.read()
+  if((current?.revision??0)!==revision)throw Error('conflict')
+  if(!current||book.revision!==revision)return false
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+  const directory=d=>({...d,archived:d.archived??[]})
+  if(!same(directory(current.directory),directory(book.directory))||
+     !same(current.opening,book.opening)||!same(current.rows,book.rows))return false
+  for(const row of current.rows)for(const file of filesOf(row)){
+    if(await store.getImage(file)!==book.images[file.asset])return false
+  }
+  return true
+}

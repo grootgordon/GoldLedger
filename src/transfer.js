@@ -6,7 +6,10 @@ dlg.addEventListener('close',()=>{
 function transferPanel(){
   return '<div class="block"><h3>换机与跨端备份</h3><p class="note">便携文件含账本和原图，最多 32 MiB，未加密。恢复会替换本机账本，请先导出当前数据。</p>'+
     btn('导出便携备份','exportPortable()','action')+
-    '<label class="upload">导入便携备份<input hidden type="file" id="importBook" onchange="importPortable(this)"></label>'+
+    btn('核验便携备份 · 不恢复',"$('verifyBook').click()",'action')+
+    '<input hidden type="file" id="verifyBook" onchange="importPortable(this,true)">'+
+    btn('从便携备份恢复',"$('importBook').click()",'action')+
+    '<input hidden type="file" id="importBook" onchange="importPortable(this)">'+
     (GoldNative.service&&serviceConfig.backups!==false?btn('云备份与恢复 · 开通或登录','cloudLogin()','action primary'):'')+
     '<div id="transferState" class="note" role="status"></div></div>'
 }
@@ -25,18 +28,32 @@ function exportPortable(){
   return transferTask('正在整理账本和原图…',async status=>{
     const bytes=await GoldNative.packBook(await activeStore(),revision)
     await GoldNative.savePortable(bytes)
-    status.textContent='已请求导出，请在目标位置核实文件。'
+    status.textContent='已请求导出。保存后点「核验便携备份」，选回刚保存的 .goldbook 文件。'
   })
 }
-async function importPortable(input){
+async function importPortable(input,verifyOnly=false){
   const file=input.files[0]
   input.value=''
-  if(!file)return
+  if(!file||!dlg.open||!input.isConnected||serverOnly)return
   const result=await transferTask('正在校验便携备份…',async()=>{
     if(file.size>GoldNative.fileLimit)throw Error('便携文件超过 32 MiB')
-    return GoldNative.unpackBook(await file.arrayBuffer())
+    const bytes=await file.arrayBuffer()
+    let parsed
+    try{parsed=await GoldNative.unpackBook(bytes)}
+    catch(e){throw Error((e.name==='Error'?e.message:'无法读取便携备份，请选择完整的 .goldbook 文件。')+' 本机账本未改动。')}
+    if(verifyOnly)parsed.matches=await GoldNative.matchesPortable(await activeStore(),revision,parsed.book)
+    return parsed
   })
-  if(result)previewPortable(result)
+  if(!result||!dlg.open||!input.isConnected)return
+  if(!verifyOnly)return previewPortable(result)
+  if(result.matches)rememberBackup('便携备份')
+  const summary=result.summary
+  pop('便携备份核验','<div class="summary"><h3>文件校验通过</h3>'+
+    kv('备份时间',new Date(result.created).toLocaleString('zh-CN'))+kv('流水',summary.rows+' 笔')+
+    kv('收付款',summary.payments+' 笔')+kv('原图',summary.images+' 张')+kv('全账净结存',grams(summary.net)+' 克')+'</div>'+
+    '<p class="notice">'+(result.matches?'与本机当前版本一致。'+(summary.images?'已逐张比对原图。':''):'与本机当前版本不同，可能是旧备份或另一本账。未更新核验记录。')+
+    '本机账本未改动。</p><p class="note">换机前请在空白设备试恢复，核对结存和原图。</p>',
+    btn('返回账本管理','manage()','primary grow'))
 }
 function previewPortable({book,created,summary}){
   const s=summary

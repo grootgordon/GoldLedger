@@ -40,35 +40,85 @@ function tradeNote(s){
   if(s.excess)notes.push('采购多付 '+cashText(s.excess)+'，未抵扣其他单据。')
   return notes.length?'<p class="note">'+notes.join('')+'</p>':''
 }
-function stockReport(){
-  const start=data.reduce((day,r)=>r.d<day?r.d:day,date)
-  pop('进销存汇总','<div class="grid">'+field('reportFrom','起始日','date','required value="'+start+'" max="'+currentDay()+'"')+
+function stockReport(singleDay=false){
+  let start=date
+  if(!singleDay)for(const r of data){
+    if(r.d<start)start=r.d
+    for(const p of r.pays){
+      const day=p.time.slice(0,10)
+      if(/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<start)start=day
+    }
+  }
+  pop('进销存汇总',btn(singleDay?'查看累计汇总':'核对单日 · '+date,singleDay?'stockReport()':'stockReport(true)','action')+
+    '<div class="grid">'+field('reportFrom','起始日','date','required value="'+start+'" max="'+currentDay()+'"')+
     field('reportTo','截止日','date','required value="'+date+'" max="'+currentDay()+'"')+'</div><div id="report"></div>',btn('完成','dlg.close()','primary grow'))
   function draw(){
     const lo=val('reportFrom'),hi=val('reportTo')
     if(!lo||!hi||lo>hi||hi>currentDay())return $('report').textContent='请核对日期范围。'
     let initial=opening.reduce((s,v)=>s+v,0)
     const weights=kinds.map(()=>0),totals={0:0,5:0},paid={0:0,5:0}
-    const {buy,sell}=tradeSummary(hi).all
+    const {buy,sell}=tradeSummary(hi).all,daily=lo===hi
+    const movements=new Map(),payments=[]
     for(const r of data){
-      if(r.voided||r.d>hi)continue
+      if(r.voided)continue
+      // A deposit can precede the purchase. Cash follows its own date.
+      for(const p of r.pays){
+        const day=p.time.slice(0,10)
+        if(day<lo||day>hi)continue
+        paid[r.t]+=p.amount
+        if(daily)payments.push({r,p})
+      }
+      if(r.d>hi)continue
       if(r.d<lo){
         if(r.t!==1)initial+=diff(r,r.b)
       }else{
         weights[r.t]+=r.w
         if(r.t===0||r.t===5)totals[r.t]+=r.total??0
+        if(daily)for(const i of r.t===1?[r.a,r.b]:[r.b]){
+          movements.set(i,(movements.get(i)||0)+diff(r,i))
+        }
       }
-      for(const p of r.pays)if(p.time.slice(0,10)>=lo&&p.time.slice(0,10)<=hi)paid[r.t]+=p.amount
     }
-    const end=balances(hi).reduce((s,v)=>s+v,0)
-    $('report').innerHTML='<div class="block"><h3>全账克重</h3>'+kv('期初净结存',grams(initial)+' 克')+
+    const cards=balances(hi),end=cards.reduce((s,v)=>s+v,0)
+    $('report').innerHTML=(daily?dayCheck(payments,paid,movements,cards):'')+
+      '<div class="block"><h3>全账克重</h3>'+kv('期初净结存',grams(initial)+' 克')+
       [0,2,5,6,4,3].map(t=>kv(kinds[t],signed((t>=3?-1:1)*weights[t])+' 克')).join('')+
       kv('转存（净变化为零）',grams(weights[1])+' 克')+'</div><div class="summary">'+kv('期末净结存',grams(end)+' 克')+'</div>'+
       '<div class="block"><h3>采购货款</h3>'+kv('本期采购额',cashText(totals[0]))+kv('本期实付',cashText(paid[0]))+kv('期末待付',cashText(buy.due))+tradeNote(buy)+'</div>'+
       '<div class="block"><h3>销售货款</h3>'+kv('本期销售额',cashText(totals[5]))+kv('本期实收',cashText(paid[5]))+kv('期末待收',cashText(sell.due))+
       '<p class="note">收付款按发生日期汇总。期末待收和待付含以前未结清的货款，分别列示。作废单不计入。</p></div>'
+    if(daily&&!masked)for(const t of [5,0]){
+      $('actual'+t).oninput=()=>compareCash(t,paid[t])
+    }
   }
   $('reportFrom').onchange=$('reportTo').onchange=draw;draw()
+}
+function dayCheck(payments,paid,movements,cards){
+  const lines=payments.sort((a,b)=>a.p.time.localeCompare(b.p.time)).map(({r,p})=>{
+    const method=r.t===5?p.to:p.method||'银行转账'
+    return btn('<span class="bar wrap">'+esc(p.time.slice(11,16))+' · '+displayName(tradeParty(r))+
+      '<strong>'+(r.t===5?'收 ':'付 ')+cashText(p.amount)+'</strong></span><small>'+esc(method)+' · '+esc(r.id)+'</small>',
+      'detail('+r.i+')','statement-line')
+  })
+  const stock=cards.map((end,i)=>isStock(i)&&(end||movements.has(i))?
+    kv(acc[i]+(activeVendor(i)?'':'（已停用）'),grams(end)+' 克 · 变动 '+signed(movements.get(i)||0)+' 克'):'').join('')
+  return '<div class="block"><h3>单日收付核对</h3><p class="note">含跨日收付和预付款，作废单不计入。请按全部渠道分别核对。核对数字仅供比较，关闭或改日期后清空。</p>'+
+    [5,0].map(t=>{
+      const direction=t===5?'收':'付'
+      return kv('账上实'+direction,cashText(paid[t]))+(masked?'':field('actual'+t,'实际'+direction+'款合计（元）','text',
+        'inputmode="decimal" autocomplete="off" placeholder="选填" aria-describedby="gap'+t+'"')+
+        '<div role="status" class="note" id="gap'+t+'"></div>')
+    }).join('')+'</div>'+
+    '<details class="block"><summary>收付款明细 · '+lines.length+' 笔</summary>'+(lines.join('')||'当日没有收付款')+'</details>'+
+    '<div class="block"><h3>各卡期末与当日变动（克）</h3>'+(stock||'当日无结存和变动')+'</div>'
+}
+function compareCash(t,booked){
+  const text=val('actual'+t)
+  const [units,cents='']=text.split('.')
+  const amount=Number(units)*100+Number(cents.padEnd(2,'0'))
+  const gap=booked-amount
+  $('gap'+t).textContent=!text?'':!/^\d+(?:\.\d{1,2})?$/.test(text)||!Number.isSafeInteger(amount)?'请填非负金额，最多两位小数。':
+    gap===0?'金额一致':'账上比实际'+(gap>0?'多 ':'少 ')+money(Math.abs(gap))
 }
 function partyMatches(i,q){
   if(!q)return true

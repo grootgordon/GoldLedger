@@ -43,6 +43,7 @@ public class LedgerPreviewTest {
     }
 
     private void capture(String name) throws Exception {
+        if (!"yes".equals(InstrumentationRegistry.getArguments().getString("ledgerPreview"))) return;
         waitFor("!$('toast').textContent");
         SystemClock.sleep(600);
         ArrayBlockingQueue<Bitmap> result = new ArrayBlockingQueue<>(1);
@@ -68,7 +69,8 @@ public class LedgerPreviewTest {
     }
 
     @Test public void purchaseAndTransfer() throws Exception {
-        assumeTrue("yes".equals(InstrumentationRegistry.getArguments().getString("ledgerPreview")));
+        assumeTrue("yes".equals(InstrumentationRegistry.getArguments().getString("ledgerPreview"))
+            || "yes".equals(InstrumentationRegistry.getArguments().getString("ledgerCheck")));
         assertEquals("ranchu", Build.HARDWARE);
         assertEquals(34, Build.VERSION.SDK_INT);
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
@@ -96,6 +98,21 @@ public class LedgerPreviewTest {
             js("dlg.close(); showAccount(-1)");
             waitFor("balances(date).join(',')==='70000,30000'");
             capture("balance");
+            js("payment(0); $('payMethod').value='现金'; $('payMethod').dispatchEvent(new Event('input')); "
+                + "$('amt').value='5000.01'; $('form').requestSubmit()");
+            waitFor("!writing && data[0].pays.length===1");
+            js("stockReport(true); $('actual0').value='5000'; $('actual0').dispatchEvent(new Event('input'))");
+            assertEquals("true", js("$('gap0').textContent.includes('多 ¥0.01') && $('report').textContent.includes('期末净结存100.000 克')"));
+            js("window.handleLedgerBack()");
+            waitFor("!dlg.open");
+            js("manage(); void (async()=>{const bytes=await GoldNative.packBook(await activeStore(),revision);"
+                + "const files=new DataTransfer(); files.items.add(new File([bytes],'sample.goldbook'));"
+                + "$('verifyBook').files=files.files; $('verifyBook').dispatchEvent(new Event('change'))})()");
+            waitFor("!exporting && dlg.textContent.includes('与本机当前版本一致')");
+            activity.recreate();
+            waitFor("typeof local !== 'undefined' && local && !switching && data.length===2");
+            assertEquals("true", js("balances(date).join(',')==='70000,30000' && data[0].pays[0].amount===500001 "
+                + "&& $('notice').textContent.includes('上次核验便携备份')"));
         }
     }
 }

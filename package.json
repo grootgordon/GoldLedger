@@ -1,6 +1,6 @@
 {
  "name": "gold-ledger",
- "version": "0.5.4",
+ "version": "0.5.5",
  "private": true,
  "license": "AGPL-3.0-only",
  "description": "黄金账户 · 跨平台联网与本机金料账本",

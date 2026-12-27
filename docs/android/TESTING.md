@@ -10,6 +10,16 @@
 6. 用上百家模拟供应商测试汉字、拼音、首字母及标签检索，确认同一供应商不可作为转存两端。关闭示例，重启验证设置持久化。
 自动化测试使用 Node SQLite 与模拟 DOM。Android 原生文档选择、SQLite/SQLCipher 与原生桥接的设备行为须在真机继续验收。
 
+## 发布前回归
+
+- 运行[发布前检查和交班练习](../release.md)。用试用包导出后，在另一个空白安装中执行迁移，保留原应用。另测同包名、同签名升级与重启。
+- 在 WebView 低于 103 的测试设备确认显示兼容提示，不清数据。更新系统组件后重开，验证仍能读取原账。
+- 在空白 Android 14 模拟器安装调试包及 AndroidTest 包后，可运行以下命令。测试仅使用合成数据，调用原生 SQLite 写入，模拟文件输入并核对重建后的账本。此模式不截图，未覆盖系统文件选择器。
+
+```sh
+adb shell am instrument -w -e ledgerCheck yes -e class com.example.goldledger.LedgerPreviewTest com.example.goldledger.testv2.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ## 在模拟器上重现首页示例
 
 在自己的 Fork 中手动运行 Actions 里的「Android screenshots」。工作流启动一台空白的 Android 14 模拟器，用虚构的甲、乙金行完成采购和转存，检查两边结存并生成三张应用截图。下载 Android-previews 后请逐张核对再使用。测试只在显式启用后运行，检查系统版本、模拟器硬件和账本初始状态，不会清空原有账本。

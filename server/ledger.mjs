@@ -124,11 +124,12 @@ function createEntry(state,input,time){
 function addPayment(row,p,dir,time){
   check((row.t===0||row.t===5)&&amount(p?.amount)&&text(p.by,20))
   check(typeof p.time==='string'&&/^\d{4}-\d\d-\d\d ([01]\d|2[0-3]):[0-5]\d$/.test(p.time)&&day(p.time.slice(0,10)))
+  check(p.time.slice(0,10)<=time.slice(0,10))
   const pay={by:p.by,time:p.time,amount:p.amount,files:[]}
   const paid=row.pays.reduce((n,x)=>n+x.amount,p.amount)
   check(Number.isSafeInteger(paid))
   if(row.t===5){
-    check(paid<=row.total&&p.time>=row.d&&p.time.slice(0,10)<=time.slice(0,10))
+    check(paid<=row.total&&p.time>=row.d)
     check([...methods,'银行转账'].includes(p.to))
     pay.to=p.to;pay.from=dir.names[row.buyer]
   }else if(p.method!==undefined){

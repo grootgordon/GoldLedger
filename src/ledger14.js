@@ -99,6 +99,10 @@ async function persist(rows,balances,dir=directory){
     revision++;opening=balances;directory=dir;acc=dir.names
     return true
   }catch(error){
+    if(['image read','image format'].includes(error?.message)){
+      fail('凭证未保存。请移除本次选择的图片，重新从本机选择 JPG、PNG 或 WebP 原图，再试一次。')
+      return false
+    }
     if(online){
       fail(error.message==='conflict'?'其他设备已更新，未覆盖。请记下输入，关闭表单后点「刷新」再核对。':
         [401,413,422,429].includes(error.status)?error.message:
@@ -119,7 +123,7 @@ function settings(){
   const option=(id,title,description,checked,change)=>
     '<div class="block"><label class="setting-row"><span class="grow"><strong>'+title+'</strong><span class="sub" id="'+id+'Help">'+description+'</span></span>'+
     '<input type="checkbox" switch role="switch" id="'+id+'" '+(checked?'checked':'')+' onchange="'+change+'(this.checked)" aria-label="'+title+'" aria-describedby="'+id+'Help"></label></div>'
-  pop('设置','<div class="summary"><h3>黄金账户 · '+(online?'联网版':'单机版 0.5.4')+'</h3><p class="sub">'+(online?esc(operatorName)+' · '+esc(online.origin):'本机记账')+'</p></div>'+
+  pop('设置','<div class="summary"><h3>黄金账户 · '+(online?'联网研发版':'单机试用版 0.5.5')+'</h3><p class="sub">'+(online?esc(operatorName)+' · '+esc(online.origin):'本机记账')+' · 请使用模拟资料</p></div>'+
     option('evidenceSetting','提醒补凭证','标出待补打款、收款或转存凭证的单据。关闭后仍能在流水中筛选。',remindEvidence,'toggleReminders')+
     (online?'':option('demoSetting','显示示例账本','仅演示操作，不写入真实账本。',demoEnabled,'toggleDemo'))+
     '<div class="block">'+(local?btn(online?'账号与服务器':'本机账本管理','manage()','action'):'')+btn('使用说明','guide()','action')+'</div>',btn('完成','dlg.close()','primary grow'))
@@ -157,7 +161,7 @@ function startBalance(){
 function voidForm(i){
   if(!local||data[i].voided)return
   const r=copyRow(i)
-  formOpen('作废单据','<div class="notice full">'+r.id+' · '+subject(r)+' · '+g(r.w)+' 克<br>作废后撤销本单对结存和待收款的影响，原单、收付款记录和图片将保留。此操作不可撤销，不发生任何实际退款。</div><label class="full">作废原因<textarea id="why" maxlength="100" required></textarea></label>',async()=>{
+  formOpen('作废单据','<div class="notice full">'+r.id+' · '+subject(r)+' · '+g(r.w)+' 克<br>作废后将重算结存和待收待付，汇总也会扣除本单已登记的收付款。原单、收付款记录和图片将保留。此操作不可撤销，不发生任何实际退款。</div><label class="full">作废原因<textarea id="why" maxlength="100" required></textarea></label>',async()=>{
     if(!local)return
     if(!val('why'))return fail('请填写原因。')
     r.voided=val('why');r.logs.unshift([operatorName,now(),'作废单据 · '+r.voided])
@@ -165,7 +169,11 @@ function voidForm(i){
   },'detail('+i+')','确认作废')
 }
 const encoded=blob=>new Promise((ok,no)=>{
-  const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(blob)
+  const reader=new FileReader()
+  const failed=()=>no(Error('image read'))
+  reader.onload=()=>ok(reader.result)
+  reader.onerror=reader.onabort=failed
+  try{reader.readAsDataURL(blob)}catch{failed()}
 })
 let exporting=false,pendingRestore=false
 dlg.addEventListener('close',()=>{if(pendingRestore&&!writing){pendingRestore=false;GoldNative.discardBackup().catch(()=>{})}})

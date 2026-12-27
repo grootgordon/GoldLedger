@@ -4,6 +4,8 @@ GoldLedger 是一款开源的金料进销存账本。用存料卡记录金料存
 
 [快速开始](#快速开始) · [单机版使用指南](docs/platform.md) · [联网版部署指南](docs/online.md) · [隐私说明](PRIVACY.md) · [更新记录](CHANGELOG.md)
 
+**当前为试用阶段，请用模拟资料，保留原有记账方式。** 先做一次[交班与换机练习](docs/release.md)，核对料在哪里、谁还欠款、备份能否找回。单机版不自动同步，本机账本和导出的备份文件未单独加密。
+
 ## 选择版本
 
 | | 单机版 | 企业联网版 |
@@ -77,6 +79,7 @@ npm run online
 | 目标 | 命令 | 构建环境 |
 | --- | --- | --- |
 | Android 单机调试包 | `bash scripts/android-debug.sh` | JDK 21、Android SDK 36 |
+| Android 单机发布前检查 | `bash scripts/android-release-check.sh` | 先执行 `npm ci`，另需 Android Build Tools 与 unzip，生成未签名包 |
 | Android 联网调试包 | `npm run android:online` | JDK 21、Android SDK 36 |
 | iOS 联网模拟器应用 | `npm run ios:online` | macOS、Xcode、CocoaPods |
 | Windows 和 macOS 联网客户端 | `npm run desktop` | Go 1.27、Bash，构建 macOS 应用需在 Mac 上运行 |

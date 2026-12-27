@@ -5,7 +5,7 @@ import {BookStore} from './storage.mjs'
 
 import {cloudService} from './cloud.mjs'
 import {browserStore} from './browser-store.mjs'
-export {packBook,unpackBook,fileLimit} from './portable.mjs'
+export {packBook,unpackBook,matchesPortable,fileLimit} from './portable.mjs'
 export const serverOnly=false
 export const service=browser?cloudService(location.origin):null
 const sqlite=new SQLiteConnection(CapacitorSQLite)

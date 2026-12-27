@@ -213,6 +213,9 @@ test('企业服务独立认证、原子记账、余额、并发拒绝、原图�
   const {commandFor}=require('../src/remote.mjs')
   const paid=structuredClone(purchase.row)
   paid.pays.push({amount:845,method:'现金',by:'测试',time:'2026-01-02 11:15',files:[]})
+  const future=structuredClone(paid)
+  future.pays[0].time='2099-01-01 10:30'
+  await assert.rejects(b.submit(11,await commandFor(future,purchase.row)),{status:422})
   const booked=await b.submit(11,await commandFor(paid,purchase.row))
   const withProof=structuredClone(booked.row)
   withProof.pays[0].files.push(image())

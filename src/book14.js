@@ -117,7 +117,7 @@ function payment(i){
     '<label class="full">付款方式<select id="payMethod"><option>银行转账</option><option>现金</option><option>微信</option><option>支付宝</option><option>其他</option></select></label>'+
     field('from','我方打款户名、银行及尾号','text','required maxlength=70 minlength=5 placeholder="示例公司 · 示例行 尾号 0001"',true)+
     field('to','实际收款户名、银行及尾号','text','required maxlength=70 minlength=5 placeholder="示例金行 · 示例行 尾号 0002"',true)+
-    field('time','打款时间','datetime-local','required value="'+r.d+'T10:30"',true)+
+    field('time','打款时间','datetime-local','required max="'+currentDay()+'T23:59" value="'+(local?now().replace(' ','T'):currentDay()+'T10:30')+'"',true)+
     field('amt','打款金额（元）','number','required inputmode="decimal" min=".01" max="999999999" step=".01"'+amount,true)+
     (amount?'<p class="sub full">已填入单据剩余金额，分次打款请改成这次实付的金额。</p>':'')+
     field('who','实际经办人','text','required maxlength=20 value="'+esc(operatorName)+'"',true),async()=>{

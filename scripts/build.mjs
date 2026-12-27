@@ -18,6 +18,7 @@ async function bundle(out,online,hosted){
   let html=await readFile('src/index.html','utf8')
   if(online)html=html.replace('正在打开本机账本…','正在连接企业服务…').replace('<title>黄金账户','<title>黄金账户 · 联网版')
   if(!desktop){
+    if(!hosted)await copyFile('src/unavailable.html',out+'unavailable.html')
     await copyFile('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png',out+'touch.png')
     html=html.replace('<title>',`<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="黄金账户"><link rel="apple-touch-icon" href="touch.png"><title>`)
   }

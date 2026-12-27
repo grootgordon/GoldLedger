@@ -139,7 +139,7 @@ async function pageFixture(t,seed=true,remote=null){
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  const get=id=>w.document.getElementById(id)
  const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+(remote&&n==='transfer.js'?'connection.js':n),'utf8')).join('\n')
- w.eval(source+`;window.api={...(GoldNative.serverOnly?{connectAccount,leaveOnline,refreshOnline}:{}),exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
+ w.eval(source+`;window.api={...(GoldNative.serverOnly?{connectAccount,leaveOnline,refreshOnline}:{importPortable,exportPortable}),exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,readFiles,saveFiles,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
  await new Promise(r=>setImmediate(r))
  if(!remote)assert.match(get('notice').textContent,/离线账本/)
  const input=(id,value)=>{
@@ -373,10 +373,11 @@ test('原生打款日期与时间独立修改，取消不变，旧响应不会�
  w.GoldNative.pickDate=async options=>{calls.push(options);return reply}
  w.api.payment(0)
  const [day,clock]=get('form').querySelectorAll('.date-choice')
- const initial=get('time').value.slice(0,10)
+ const initial=get('time').value.slice(0,10),startTime=get('time').value.slice(11)
  await clock.onclick()
  assert.equal(calls[0].kind,'time')
- assert.equal(calls[0].value,'10:30')
+ assert.equal(calls[0].value,startTime)
+ assert.equal(calls[0].max,w.api.today())
  assert.equal(get('time').value,initial+'T09:08')
  reply={cancelled:true}
  await day.onclick()
@@ -388,9 +389,10 @@ test('原生打款日期与时间独立修改，取消不变，旧响应不会�
  w.GoldNative.pickDate=()=>new Promise(resolve=>{done=resolve})
  const pending=clock.onclick()
  w.api.payment(0)
+ const fresh=get('time').value
  done({value:'11:20'})
  await pending
- assert.equal(get('time').value,initial+'T10:30')
+ assert.equal(get('time').value,fresh)
 })
 test('总览切换历史日期、对账起止日及原生选择失败回退',async t=>{
  const {w,get,input}=await pageFixture(t)
@@ -1433,4 +1435,128 @@ test('账外取出与转存、销售、兑换或自用重复扣料须再次核�
  assert.match(get('checks').textContent,/销售单 XS/)
  api.create(6,0,true);input('weight','10')
  assert.equal(get('checks').textContent,'')
+})
+
+test('单日核对按收付日计跨日款和预付，转存分卡抵消，核对金额不记账',async t=>{
+ const [buy,move]=fixture()
+ buy.d='2025-01-03'
+ buy.pays[0].time='2025-01-02 10:10';buy.pays[0].amount=10001
+ move.d='2025-01-02'
+ const sale={...buy,i:2,d:'2025-01-01',id:'XS-3',t:5,buyer:1,w:1000,total:3000,
+   pays:[{...buy.pays[0],to:'现金',time:'2025-01-02 09:30',amount:2021}]}
+ const voided={...buy,i:3,d:move.d,id:'CG-4',voided:'重复'}
+ const directory={...dir,profiles:names.map(()=>({type:'公司',stock:true})),archived:[3],legacyBuyers:[]}
+ const {w,get,input,store}=await pageFixture(t,{rows:[buy,move,sale,voided],directory,opening:[301000,0,0,0]})
+ const before=await store.read()
+ const single=()=>{
+   w.api.stockReport()
+   input('reportFrom',move.d);input('reportTo',move.d)
+   get('reportTo').dispatchEvent(new w.Event('change'))
+ }
+ single()
+ const text=get('report').textContent
+ assert.match(text,/账上实收¥20.21/)
+ assert.match(text,/本期实付¥100.01/)
+ assert.match(text,/本期采购额¥0.00/)
+ assert.match(text,/期末待收¥9.79/)
+ assert.match(text,/收付款明细 · 2 笔.*XS-3.*CG261224-001/)
+ assert.doesNotMatch(text,/CG-4|0012|0034/)
+ assert.match(text,/甲0.000 克 · 变动 -300.000/)
+ assert.match(text,/丁（已停用）300.000 克 · 变动 \+300.000/)
+ assert.match(text,/期末净结存300.000 克/)
+ input('actual0','100');input('actual5','20.22')
+ assert.match(get('gap0').textContent,/多 ¥0.01/)
+ assert.match(get('gap5').textContent,/少 ¥0.01/)
+ input('actual5','20.21')
+ assert.equal(get('gap5').textContent,'金额一致')
+ input('actual0','100.001')
+ assert.match(get('gap0').textContent,/两位小数/)
+ input('reportTo',buy.d);get('reportTo').dispatchEvent(new w.Event('change'))
+ assert.equal(get('actual0'),null)
+ w.api.mask();single()
+ assert.equal(get('actual5'),null)
+ assert.doesNotMatch(get('report').textContent,/¥|300\.000|20\.21/)
+ assert.deepEqual(await store.read(),before)
+})
+
+test('补登旧采购按今天默认付款，拒绝未来日期，仍可登记先付款后采购',async t=>{
+ const [buy]=fixture()
+ buy.d='2025-01-03';buy.pays=[]
+ const {w,get,input,store}=await pageFixture(t,{rows:[buy],directory:dir,opening})
+ w.api.payment(0);input('payMethod','现金')
+ assert.equal(get('time').value.slice(0,10),w.api.today())
+ input('time','2099-02-01T10:00')
+ assert.equal(get('form').checkValidity(),false)
+ input('time','2025-01-02T12:00');get('form').requestSubmit()
+ await new Promise(r=>setImmediate(r))
+ assert.equal((await store.read()).rows[0].pays[0].time,'2025-01-02 12:00')
+ w.api.stockReport()
+ assert.equal(get('reportFrom').value,'2025-01-02')
+})
+
+test('便携备份可单独核验，旧文件、同版本不同内容、损坏和取消均不覆盖或误报',async t=>{
+ const portable=require('../src/portable.mjs')
+ const rows=fixture()
+ rows[0].pays[0].files=[receipt(png)]
+ const {w,get,store}=await pageFixture(t,{rows,directory:dir,opening})
+ let bytes
+ Object.assign(w.GoldNative,portable,{savePortable:async data=>{bytes=data}})
+ const before=await store.read()
+ const verify=async file=>{
+   w.api.manage()
+   const input=get('verifyBook')
+   Object.defineProperty(input,'files',{value:file?[{size:file.length,arrayBuffer:async()=>file}]:[]})
+   await w.api.importPortable(input,true)
+ }
+ w.api.manage();await w.api.exportPortable()
+ assert.doesNotMatch(get('notice').textContent,/上次核验/)
+ await verify(null)
+ assert.equal(get('transferState').textContent,'')
+ await verify(bytes.slice(0,-1))
+ assert.match(get('transferState').textContent,/未改动/)
+ const other=structuredClone(before)
+ other.rows[0].note='另一份账'
+ await verify(await portable.packBook({...store,read:async()=>other,getImage:f=>store.getImage(f)},1))
+ assert.match(get('pop').textContent,/版本不同/)
+ const changed=await portable.packBook({read:()=>store.read(),getImage:async f=>(await store.getImage(f)).replace('iVBOR','iVBOX')},1)
+ await verify(changed)
+ assert.match(get('pop').textContent,/版本不同/)
+ assert.equal(w.localStorage.getItem('verified-backup'),null)
+ await verify(bytes)
+ assert.match(get('pop').textContent,/与本机当前版本一致/)
+ assert.equal(get('form'),null)
+ assert.match(get('notice').textContent,/上次核验便携备份/)
+ assert.deepEqual(await store.read(),before)
+ assert.equal(await store.getImage(before.rows[0].pays[0].files[0]),await encode(receipt(png).blob))
+ w.api.voidForm(0);get('why').value='模拟重记';get('form').requestSubmit()
+ await new Promise(r=>setImmediate(r))
+ await verify(bytes)
+ assert.match(get('pop').textContent,/版本不同/)
+ assert.match(get('notice').textContent,/此后有改动/)
+ assert.equal((await store.read()).rows[0].voided,'模拟重记')
+})
+
+test('补图时文件读失败或中止会回滚，重选后只保存一次并可回读原图',async t=>{
+ const {w,get,store}=await pageFixture(t,{rows:fixture(),directory:dir,opening})
+ const api=w.api,source=receipt(png).blob
+ source.name='sample.png'
+ w.URL.createObjectURL=()=> 'blob:sample'
+ w.Image=class{async decode(){}}
+ const original=await store.read()
+ for(const event of ['onerror','onabort']){
+   w.FileReader=class{readAsDataURL(){this[event]()}}
+   api.attach(1,-1)
+   await api.readFiles([source])
+   await api.saveFiles(1,-1)
+   assert.match(get('err').textContent,/凭证未保存.*重新从本机选择/)
+   assert.deepEqual(await store.read(),original)
+ }
+ w.FileReader=class{async readAsDataURL(blob){this.result=await encode(blob);this.onload()}}
+ api.attach(1,-1)
+ await api.readFiles([source])
+ await api.saveFiles(1,-1)
+ const snap=await store.read()
+ assert.equal(snap.revision,original.revision+1)
+ assert.equal(snap.rows[1].files.length,1)
+ assert.equal(await store.getImage(snap.rows[1].files[0]),await encode(source))
 })
