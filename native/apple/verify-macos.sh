@@ -31,7 +31,7 @@ links=$(otool -arch all -L "$bin")
 if grep -Ei 'WebKit|Capacitor|WebView|XCTest' <<<"$links" >/dev/null; then
   reject_macos_package '原生应用不应链接网页容器或测试框架'
 fi
-if LC_ALL=C grep -aEq '(/(Users|home)/[^/[:space:]]+/|GL_LOCAL_TEST|127[.]0[.]0[.]1|AppleChecks|LoopbackAuthority|SecTrustSetAnchorCertificates|GoldLedgerOnlineUITests)' "$bin"; then
+if LC_ALL=C grep -aEq '(/(Users|home)/[^/[:space:]]+/|GL_LOCAL_TEST|GL_DEMO|GoldLedgerDemo|demo/local[.]cjs|127[.]0[.]0[.]1|AppleChecks|LoopbackAuthority|SecTrustSetAnchorCertificates|GoldLedgerOnlineUITests)' "$bin"; then
   reject_macos_package '通用包中发现本机路径、测试标识、回环地址或测试证书处理'
 fi
 

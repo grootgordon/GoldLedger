@@ -2,11 +2,15 @@
 // No debug APK, service credentials, emulator state, symbol files, or screen captures.
 import {lstatSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {zipSync,unzipSync} from 'fflate'
+import {unzipSync} from 'fflate'
+import {deliverables} from './package-online.mjs'
+import {review} from './review-integrity.mjs'
 import {catalog,root,sha,sources} from './online-source.mjs'
 import {verifyBuild} from './native-review.mjs'
 
 process.chdir(root)
+const verifyOnly=process.argv[2]==='--verify'
+if(process.argv.length!==(verifyOnly?3:2))throw Error('只接受 --verify 或不带参数')
 const source=sources()
 const artifacts=new Map()
 const read=name=>{
@@ -54,25 +58,19 @@ add('GoldLedger-iOS-development-source.zip','iOS 原生工程，需用 Xcode 编
 add('GoldLedger-Android-native-unsigned.apk','Android 未签名正式配置，签发前不可安装','android')
 add('GoldLedger-macOS-universal.zip','macOS Intel 和 Apple 芯片，本地临时签名','apple')
 for(const arch of ['x64','arm64'])add('GoldLedger-Windows-'+arch+'.zip','Windows 自包含，未作发行签名','windows')
-const manifest={product:'GoldLedger',version:catalog.version,scope:'仅供隔离验收',
-  artifacts:Object.fromEntries([...artifacts].map(([name,{info}])=>[name,info]))}
-const folder='GoldLedger-'+catalog.version+'-review'
-const files={}
-const checks=[]
-const include=(name,data)=>{
-  files[folder+'/'+name]=[data,{level:0,mtime:new Date(2000,0,1)}]
-  checks.push(sha(data)+'  '+name)
+for(const [file,expected] of deliverables(source)){
+  const actual=artifacts.get(file)?.bytes??read(file)
+  if(!actual.equals(expected))throw Error('源码、iOS 工程或校验文件与当前项目不一致')
 }
-for(const [name,{bytes}] of artifacts)include(name,bytes)
-include('README.md',source.get('docs/ready-check.md'))
-include('manifest.json',Buffer.from(JSON.stringify(manifest,null,2)+'\n'))
-include('SHA256SUMS',Buffer.from(checks.join('\n')+'\n'))
-const stage=mkdtempSync('dist/.rc-')
-try{
-  const name=folder+'.zip'
-  const zip=zipSync(files,{level:0})
-  writeFileSync(join(stage,name),zip,{flag:'wx'})
-  writeFileSync(join(stage,name+'.sha256'),sha(zip)+'  '+name+'\n',{flag:'wx'})
-  for(const file of [name,name+'.sha256'])renameSync(join(stage,file),join('dist',file))
-  console.log('已生成本地验收包 '+name)
-}finally{rmSync(stage,{recursive:true,force:true})}
+const bundle=review('GoldLedger-'+catalog.version+'-review',artifacts,source.get('docs/ready-check.md'),catalog.version)
+const {name,zip,checksum}=bundle
+if(!verifyOnly){
+  const stage=mkdtempSync('dist/.rc-')
+  try{
+    writeFileSync(join(stage,name),zip,{flag:'wx'})
+    writeFileSync(join(stage,name+'.sha256'),checksum,{flag:'wx'})
+    for(const file of [name,name+'.sha256'])renameSync(join(stage,file),join('dist',file))
+  }finally{rmSync(stage,{recursive:true,force:true})}
+}
+const checked=bundle.verify(read(name),read(name+'.sha256'))
+console.log((verifyOnly?'已复核':'已生成并复核')+'本机验收包 '+name+'，共 '+checked.files+' 项，SHA-256 '+checked.sha256)

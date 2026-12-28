@@ -81,7 +81,17 @@ struct Workspace: View {
                 ForEach(Area.allCases) { area in
                     Group {
                         if style.large { Text(area.title) }
-                        else { Label(area.title, systemImage: area.symbol) }
+                        else {
+                            HStack(spacing: 10) {
+                                Image(systemName: area.symbol)
+                                    .renderingMode(.template)
+                                    .frame(width: 24)
+                                    .foregroundColor(style.dark ? style.primary : style.accent)
+                                    .accessibilityHidden(true)
+                                Text(area.title)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                         .font(style.strong)
                         .frame(maxWidth: .infinity, minHeight: style.height, alignment: .leading)

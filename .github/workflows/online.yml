@@ -10,6 +10,7 @@ on:
       - 'prisma.config.ts'
       - 'tsconfig.server.json'
       - 'deploy/**'
+      - 'demo/**'
       - '.dockerignore'
       - 'tests/**'
       - 'package*.json'
@@ -147,6 +148,7 @@ jobs:
           bash native/apple/test.sh --press --render >/dev/null 2>&1
           npm run macos:online >/dev/null 2>&1
           bash native/apple/verify-macos.sh
+          bash demo/mac.sh >/dev/null 2>&1
       - name: Device compile and isolated simulator UI
         if: matrix.os == 'macos-15'
         run: |

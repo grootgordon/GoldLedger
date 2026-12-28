@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>黄金账户 · 三人试记</title>
+<style>
+@page {size: A4 portrait; margin:0}
+* {box-sizing:border-box}
+body {margin:0; color:#172f2b; background:white; font:19px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+main {width:210mm;height:296.5mm;padding:44px 50px 36px;display:flex;flex-direction:column;margin:auto}
+header,footer,.trail,.center {display:flex;align-items:center;justify-content:space-between}
+header {padding-bottom:17px;border-bottom:2px solid #15584f;font-size:20px;font-weight:650;letter-spacing:1px}
+header small {font-weight:600;font-size:16px;letter-spacing:.6px;color:#68440a;background:#fbefcd;padding:4px 14px;border-radius:20px}
+h1 {font-size:41px;letter-spacing:1px;line-height:1.35;margin:23px 0 6px;font-weight:750}
+p {margin:0}
+.lead {color:#425b55}
+.trail {margin:23px 0 16px;padding:22px 28px;background:#0f514a;color:white;border-radius:19px;text-align:center}
+.trail span {font-weight:550;font-size:17px;color:#d0eee6;display:block;letter-spacing:.5px}
+.trail strong {display:block;font:650 36px/1.4 "Helvetica Neue",sans-serif;font-variant-numeric:tabular-nums}
+.trail small {font:600 18px "PingFang SC",sans-serif;margin-left:5px}
+.trail i {font-style:normal;color:#f3d188;font-size:30px}
+.center {font-size:18px;color:#425b55;margin-bottom:12px;padding-inline:4px}
+.center b {color:#173930;font-weight:650}
+section {border-bottom:1px solid #cedbd6;padding:19px 0;display:flex;align-items:flex-start;gap:17px}
+section:last-of-type {border-bottom:none}
+.num {flex:0 0 42px;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:#07584b;background:#e1f3eb;font:650 23px "Helvetica Neue",sans-serif}
+h2 {font-size:24px;line-height:1.5;margin:1px 0 6px}
+b {font-weight:650;color:#07584b;white-space:nowrap}
+aside {margin-top:auto;background:#f5f7f4;padding:15px 22px;border-left:5px solid #297567;border-radius:0 12px 12px 0}
+aside p {font-size:18px}
+aside p+p {margin-top:5px}
+footer {margin-top:19px;color:#49615b;font-size:16px}
+</style>
+</head>
+<body>
+<main>
+<header>黄金账户　/　联网版<small>仅用示例数据</small></header>
+<h1>三个人，同一本账</h1>
+<p class="lead">双击「黄金账户演示」，看到「门店管理」和净结存后开始。</p>
+<div class="trail">
+<div><span>打开账本</span><strong>50.000<small>克</small></strong></div><i>→</i>
+<div><span>通过一笔申请</span><strong>50.500<small>克</small></strong></div><i>→</i>
+<div><span>外出再存一笔</span><strong>51.500<small>克</small></strong></div>
+</div>
+<div class="center"><span>待收 <b>1,200.00 元</b></span><span>待付 <b>3,000.00 元</b></span><span>两次存入都不改变货款</span></div>
+<section>
+<div class="num">1</div>
+<div><h2>门店管理　先看申请，再入账</h2>
+<p>点<b>「查看待处理」</b>，打开 0.500 克申请。核对卡名是「门店库存」，点<b>「通过并入账」</b>。先取消，结存仍是 50 克。再点「通过并入账」并确认，回首页看 50.500 克。</p></div>
+</section>
+<section>
+<div class="num">2</div>
+<div><h2>外出记账　只存入一次</h2>
+<p>点<b>「双窗同步」</b>打开窄屏网页，或直接切到「外出记账」。任选一个入口。点<b>「记一笔」→「存入」</b>，选择「门店库存」，重量填 <b>1</b> 克。点<b>「核对这一笔」→「确认记账」</b>。</p></div>
+</section>
+<section>
+<div class="num">3</div>
+<div><h2>柜台送审　查经办人和处理结果</h2>
+<p>切换到<b>「柜台送审」</b>，确认首页为 51.500 克。在「我的提交」里查看申请结果。打开「流水」，核对两张存入单和经办人。</p></div>
+</section>
+<aside>
+<p><b>看到「结果待确认」</b>　先点「核对结果」，别重新记一笔。</p>
+<p><b>想从头再来</b>　退出演示应用，再打开就回到 50 克。</p>
+</aside>
+<footer><span>本机临时账本 · 正常退出后清空</span><span>黄金账户　/　试记速查</span></footer>
+</main>
+</body>
+</html>

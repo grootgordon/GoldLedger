@@ -134,13 +134,20 @@ struct HomeScreen: View {
     var style = Style()
     let book: Ledger
 
+    private var accountLocation: String {
+        #if os(macOS) && GL_LOCAL_TEST && GL_DEMO
+        if store.retainedAddress?.hasPrefix("http://127.0.0.1:") == true { return "本机示例账本" }
+        #endif
+        return store.retainedAddress ?? ""
+    }
+
     private func account(width: CGFloat) -> some View {
         HStack(spacing: 12) {
             if !style.large && width >= 420 { BrandMark(size: 46) }
             VStack(alignment: .leading, spacing: 5) {
                 Text("\(book.username) · \(book.memberRole.title)").font(style.strong)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(store.retainedAddress ?? "").font(style.small).foregroundColor(style.secondary)
+                Text(accountLocation).font(style.small).foregroundColor(style.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 CheckedAt(freshness: store.freshness)
             }

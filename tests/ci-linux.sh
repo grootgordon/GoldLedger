@@ -114,6 +114,7 @@ suite '生产权限、代理、重启、备份及恢复' node --test --test-conc
   tests/runtime.cjs tests/production.cjs tests/edge.cjs tests/archives.cjs tests/vault.cjs
 suite '同一网络同时建单、付款、重放和混合审批' env GOLD_LOAD_ROWS=10000 GOLD_LOAD_USERS=50 node --test tests/concurrent.cjs
 suite 'Chrome 大字、权限、断网和双端回归' node --test tests/enterprise-ui.cjs
+suite '临时示例账、三人试记、浏览器和退出重开' node --test tests/demo.cjs
 suite 'TLS 多端同步和断开' node --test tests/sync.cjs
 suite 'Windows 核心与 PostgreSQL 联调' node --test native/windows/verify.cjs
 cp deploy/alerts.yml "$scratch/alerts.yml"
