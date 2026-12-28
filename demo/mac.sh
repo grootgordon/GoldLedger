@@ -33,7 +33,7 @@ iconutil -c icns "$work/GoldLedger.iconset" -o "$app/Contents/Resources/GoldLedg
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx12.0" \
   -sdk "$(xcrun --sdk macosx --show-sdk-path)" -Onone -whole-module-optimization -D GL_LOCAL_TEST -D GL_DEMO \
   -module-name GoldLedgerDemo -file-prefix-map "$PWD=." -debug-prefix-map "$PWD=." \
-  native/apple/Sources/*.swift demo/Desk.swift -o "$app/Contents/MacOS/GoldLedgerDemo"
+  native/apple/Sources/*.swift demo/Desk.swift demo/Scenes.swift -o "$app/Contents/MacOS/GoldLedgerDemo"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -d "$dest" ]]; then mv "$dest" "$work/previous.app"; fi

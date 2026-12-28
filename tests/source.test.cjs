@@ -12,8 +12,9 @@ test('交付清单可独立重建，包含全部登记迁移、原生实现、�
   for(const path of ['.dockerignore','deploy/Dockerfile','deploy/compose.yaml','deploy/backup.mjs',
     'scripts/runtime-modules.mjs','server/http/submission.mts','server/ops/archiver.mts',
     'native/android/build.sh','native/apple/build.sh','native/windows/build.mjs',
-    'docs/online-production.md','docs/ready-check.md','tests/compose.sh','tests/sync.cjs'])present(path)
-  const required=['server/db','server/http','server/ops','src/enterprise','deploy','tests','native/apple/Sources',
+    'docs/online-production.md','docs/ready-check.md','tests/compose.sh','tests/sync.cjs',
+    'docs/demo.md','docs/adr/frozen.sha256','scripts/review-integrity.mjs'])present(path)
+  const required=['server/db','server/http','server/ops','src/enterprise','deploy','demo','tests','native/apple/Sources',
     'native/windows/App','native/windows/Core','native/android/src','docs/adr','docs/tasks','prisma/migrations']
   for(const dir of required){
     const items=readdirSync(join(root,dir),{withFileTypes:true,recursive:true})

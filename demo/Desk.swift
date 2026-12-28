@@ -1,6 +1,5 @@
 // This executable is built separately. The distribution targets never compile these types.
 import SwiftUI
-import ImageIO
 
 struct LoopbackAuthority {
     func credential(for space: URLProtectionSpace) -> URLCredential? { nil }
@@ -187,12 +186,14 @@ private final class Demonstration: ObservableObject {
         let tasks = try await owner.authorized { try await $0.worklist() }
         guard tasks.manager, tasks.items.count == 1, let task = tasks.items.first,
               task.member == Self.names[2], task.w == 500, task.canApprove else { throw Issue.malformed }
+        if DemoScene.exporting { try await DemoScene.application(owner, number: task.number, pending: true) }
         let decision = try WorkAction(.approve, number: task.number)
         try await owner.authorized { try await $0.decide(decision) }
         try await owner.authorized { try await $0.decide(decision) }
         try await waitForSync(50_500)
         let history = try await counter.authorized { try await $0.worklist(history: true) }
         guard history.items.first?.state == .approved, let book = writer.book else { throw Issue.malformed }
+        if DemoScene.exporting { try await DemoScene.entry(writer, book: book) }
         if pairedTest {
             openBrowser()
             try await waitForBrowser("posted")
@@ -202,6 +203,12 @@ private final class Demonstration: ObservableObject {
             guard confirmed.commit.row?.w == 1000 else { throw Issue.malformed }
         }
         try await waitForSync(51_500)
+        if DemoScene.exporting {
+            try await DemoScene.application(counter, number: task.number, pending: false)
+            let window = DemoScene(Showcase(model: self), size: CGSize(width: 1120, height: 760))
+            defer { window.close() }
+            try await window.capture("balance", showing: "home.net")
+        }
         if pairedTest {
             guard let current = owner.book else { throw Issue.malformed }
             let review = try EntryDraft(kind: .deposit, source: 0, weight: "0.125").review(in: current)
@@ -216,62 +223,15 @@ private final class Demonstration: ObservableObject {
         guard !child.isRunning, child.terminationStatus == 0 else { throw Issue.offline }
     }
 
-    private final class Positions { var frames = [String: CGRect]() }
-
     private func inspectScreens() async throws {
         for (index, size) in [CGSize(width: 1120, height: 800), CGSize(width: 810, height: 610),
                               CGSize(width: 830, height: 695)].enumerated() {
             selected = index
             let rect = CGRect(origin: .zero, size: size)
-            let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.appearance = NSAppearance(named: index == 2 ? .darkAqua : .aqua)
-            defer { window.close() }
-            let targets = Positions()
-            let root = Showcase(model: self)
-                .environment(\.scenePhase, .active)
-                .environment(\.colorScheme, index == 2 ? .dark : .light)
-                .frame(width: size.width, height: size.height)
-                .onPreferenceChange(LocalControlFrames.self) { targets.frames = $0 }
-            let host = NSHostingView(rootView: root)
-            window.contentView = host
-            host.frame = rect
-            for _ in 0..<12 {
-                host.layoutSubtreeIfNeeded()
-                try await Task.sleep(nanoseconds: 100_000_000)
-                if targets.frames["home.net"] != nil { break }
-            }
-            try await Task.sleep(nanoseconds: 200_000_000)
-            host.layoutSubtreeIfNeeded()
-            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw Issue.malformed }
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            if ProcessInfo.processInfo.environment["GL_DEMO_INSPECT"] == "1", let image = bitmap.cgImage {
-                let target = ProcessInfo.processInfo.environment["TMPDIR"] ?? ""
-                guard target.hasPrefix("/tmp/"), target.count > 6 else { throw Issue.malformed }
-                let url = URL(fileURLWithPath: target).appendingPathComponent("democheck-\(index).png")
-                let out = NSMutableData()
-                guard let canvas = CGContext(data: nil, width: image.width, height: image.height,
-                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-                    let file = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil)
-                else { throw Issue.malformed }
-                canvas.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-                guard let rendered = canvas.makeImage() else { throw Issue.malformed }
-                CGImageDestinationAddImage(file, rendered, nil)
-                guard CGImageDestinationFinalize(file) else { throw Issue.malformed }
-                let png = out as Data
-                var safe = Data(png.prefix(8))
-                var offset = 8
-                while offset + 12 <= png.count {
-                    let length = png[offset..<(offset + 4)].reduce(0) { $0 * 256 + Int($1) }
-                    let end = offset + length + 12
-                    guard end <= png.count else { throw Issue.malformed }
-                    let key = String(decoding: png[(offset + 4)..<(offset + 8)], as: UTF8.self)
-                    if ["IHDR", "IDAT", "sRGB", "IEND"].contains(key) { safe.append(png[offset..<end]) }
-                    offset = end
-                }
-                try safe.write(to: url, options: .withoutOverwriting)
-            }
+            let targets = DemoScene(Showcase(model: self), size: size, dark: index == 2)
+            defer { targets.close() }
+            try await targets.capture("democheck-\(index)", showing: "home.net")
+
             var previous: CGFloat = 0
             for name in ["demo.people", "demo.browse", "demo.guide"] {
                 guard let frame = targets.frames[name], rect.insetBy(dx: -1, dy: -1).contains(frame),

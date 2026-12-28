@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>黄金账户 · 三个人，一本账</title>
+<style>
+@page {size:1440px 810px;margin:0}
+* {box-sizing:border-box}
+body {margin:0;font:500 31px/1.58 "PingFang SC",sans-serif;color:#142f29;
+  background:#f6f4ec;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main {width:1440px;height:810px;position:relative;break-after:page;
+  display:flex;align-items:center;justify-content:space-between;padding:0 78px;background:#f8f7f1}
+main:last-child {break-after:auto}
+header,footer {position:absolute;left:78px;display:flex;align-items:center;gap:16px}
+header {top:45px;font-size:27px;font-weight:650;letter-spacing:.06em}
+header span {border-left:1px solid #9aaea6;padding-left:18px;font-size:23px;font-weight:500;letter-spacing:.04em}
+svg {width:46px;height:46px}
+footer {bottom:41px;color:#43655e;font-size:22px;letter-spacing:.03em}
+footer b {font:500 22px/1.3 "Helvetica Neue",sans-serif;letter-spacing:.08em}
+footer i {width:52px;height:2px;background:#b08a42}
+section {width:562px}
+h1,h2,p {margin:0}
+h1,h2 {font-size:65px;line-height:1.27;letter-spacing:.01em;font-weight:700}
+h2 {font-size:57px}
+p {margin-top:24px}
+aside {margin-top:40px;font-size:25px;font-weight:600;color:#08695a}
+strong {display:block;font:650 60px/1.35 "Helvetica Neue","PingFang SC",sans-serif;
+  letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:#005a4d;white-space:nowrap}
+strong small {font:600 32px "PingFang SC",sans-serif;margin-left:11px}
+figure {display:flex;align-items:center;justify-content:center;margin:0;width:644px;height:714px}
+img {display:block;width:auto;max-width:100%;height:auto;max-height:100%;
+  border-radius:14px;border:2px solid #d5ddd5}
+.wide {background:#103f36;color:#f9fbf4;padding-right:60px}
+.wide section {width:405px}
+.wide figure {width:856px;height:649px}
+.wide p {font-size:29px;color:#e1eee5}
+.wide aside,.wide strong {color:#f7d58f}
+.wide img {border-color:#96b4a8}
+.wide footer {color:#d2e5dd}
+.wide footer i {background:#e9c886}
+.wide h2 {font-size:55px}
+</style>
+</head>
+<body>
+<main class="wide" data-role="一起记账">
+<section>
+<h1>三个人<br>一本账</h1>
+<p>店里有多少料？<br>还有多少钱要收、要付？<br>打开首页就能看清。</p>
+<aside>起初的净结存</aside>
+<strong>50.000<small>克</small></strong>
+</section>
+<figure><img data-source="democheck-0" alt="门店管理的首页，净结存 50 克，待收 1,200 元、待付 3,000 元，有一笔待处理申请"></figure>
+</main>
+<main data-role="门店管理">
+<section>
+<h2>核对后再入账</h2>
+<p>柜台申请存入 0.500 克。<br>核对无误，点「通过并入账」。<br>如果取消，结存仍是 50 克。</p>
+<aside>通过并入账后，净结存变为</aside>
+<strong>50.500<small>克</small></strong>
+</section>
+<figure><img data-source="pending" alt="门店管理核对柜台送审的申请，存入门店库存 0.500 克，当前尚未入账"></figure>
+</main>
+<main data-role="外出记账">
+<section>
+<h2>外出也能直接记</h2>
+<p>选「门店库存」，填 1 克。<br>这张卡从 43.5 克增加到 44.5 克。<br>另一张卡的 7 克不变。</p>
+<p>核对后，点一次「确认记账」。</p>
+<aside>门店自动更新，全账增加</aside>
+<strong>1.000<small>克</small></strong>
+</section>
+<figure><img data-source="confirm" alt="外出记账在确认前核对存入 1 克的存料卡、重量和日期"></figure>
+</main>
+<main data-role="柜台送审">
+<section>
+<h2>申请有了结果</h2>
+<p>打开「我的提交」。<br>提交人、处理人和原单号，<br>都能查到。</p>
+<aside>这笔已通过，无需再记</aside>
+<strong>0.500<small>克</small></strong>
+</section>
+<figure><img data-source="approved" alt="柜台送审查看已通过并入账的申请，能看到提交和处理记录"></figure>
+</main>
+<main class="wide" data-role="回到首页">
+<section>
+<h2>三个人核对<br>结存一致</h2>
+<p>原有 50 克。<br>先加 0.5 克，再加 1 克。<br>待收和待付都没变。</p>
+<aside>最后的净结存</aside>
+<strong>51.500<small>克</small></strong>
+</section>
+<figure><img data-source="balance" alt="门店管理的首页已同步到 51.500 克，最近流水有两笔存入，货款不变"></figure>
+</main>
+</body>
+</html>

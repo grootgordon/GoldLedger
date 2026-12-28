@@ -25,6 +25,7 @@
   "test:package": "node --test tests/package.cjs",
   "demo:mac": "npm run build && npm run build:server && bash demo/mac.sh",
   "demo:guide": "node demo/handout.cjs",
+  "demo:slides": "node demo/slides.cjs",
   "demo:browser": "npm run build && npm run build:server && node demo/local.cjs --browser",
   "test:demo": "npm run build && npm run build:server && node --test tests/demo.cjs",
   "test:demo:mac": "npm run demo:mac && dist/黄金账户演示.app/Contents/MacOS/GoldLedgerDemo --check-demo",
