@@ -139,7 +139,7 @@ async function pageFixture(t,seed=true,remote=null){
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  const get=id=>w.document.getElementById(id)
  const source=Array.from(w.document.scripts).map(s=>s.getAttribute('src')).filter(s=>s!=='native.js').map(n=>readFileSync('src/'+(remote&&n==='transfer.js'?'connection.js':n),'utf8')).join('\n')
- w.eval(source+`;window.api={...(GoldNative.serverOnly?{connectAccount,leaveOnline,refreshOnline}:{importPortable,exportPortable}),exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,readFiles,saveFiles,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
+ w.eval(source+`;window.api={...(GoldNative.serverOnly?{connectAccount,leaveOnline,refreshOnline,openHistory,browseHistory}:{importPortable,exportPortable}),exportJournal,sortCards,saveCardOrder,tradeSummary,stockReport,partyList,partyDetail,toggleParty,editParty,linkLegacyForm,unifyDirectory,receiptPayment,balances,saveQuote,today,mask(){masked=!masked;render()},quickVendor,saveQuickVendor,quickPick,toggleReminders,readBook,confirmCleanExamples,cleanExamples,removeVendor,confirmRemoveVendor,restoreVendor,archivedVendors,manage,voidForm,detail,attach,readFiles,saveFiles,startBalance,statement,fillAll,payment,restoreAmount,editLabels,addLabel,saveLabels,create,submitEntry,switchBook,showAccount,recalc,settings,toggleDemo,changeKind,openSupplier,drawSuppliers,chooseSupplier,sourceId,applyLarge(){directory.names.push(...Array.from({length:120},(_,i)=>'测试供应商'+i));directory.links.push(...Array.from({length:120},()=>[]));opening.push(...Array(120).fill(0));acc=directory.names;}}`)
  await new Promise(r=>setImmediate(r))
  if(!remote)assert.match(get('notice').textContent,/离线账本/)
  const input=(id,value)=>{
@@ -1559,4 +1559,102 @@ test('补图时文件读失败或中止会回滚，重选后只保存一次并�
  assert.equal(snap.revision,original.revision+1)
  assert.equal(snap.rows[1].files.length,1)
  assert.equal(await store.getImage(snap.rows[1].files[0]),await encode(source))
+})
+
+test('联网端保留编辑中的草稿，后台暂停轮询，提交后响应丢失不误报成功',async t=>{
+ let reads=0,checks=0,writes=0,remoteRevision=0
+ const account={
+   origin:'https://ledger.example.org',
+   async read(){
+     reads++
+     return {username:'测试甲',revision:remoteRevision,opening:[],balances:[],rows:[],
+       directory:{names:[],profiles:[],links:[],archived:[],labels:[],legacyBuyers:[],log:[]}}
+   },
+   async head(){checks++;return {revision:remoteRevision}},
+   async submit(rev,cmd){
+     assert.equal(cmd.action,'directory')
+     assert.equal(rev,0)
+     if(rev!==remoteRevision)throw Object.assign(Error('conflict'),{status:409})
+     remoteRevision++
+     writes++
+     throw Error('lost response')
+   }
+ }
+ const {w,get,input}=await pageFixture(t,false,{
+   serverOnly:true,configurable:true,endpoint:account.origin,recall:async()=>account
+ })
+ assert.equal(reads,1)
+ w.api.editLabels(-1)
+ input('vendor','模拟存料卡')
+ input('initialMg','1.234')
+ const field=get('vendor')
+ await Promise.all([w.api.saveLabels(),w.api.saveLabels()])
+ assert.equal(writes,1)
+ assert.match(get('err').textContent,/未能确认/)
+ assert.match(get('notice').textContent,/版本 0/)
+ const visibility=async hidden=>{
+   Object.defineProperty(w.document,'hidden',{configurable:true,value:hidden})
+   w.document.dispatchEvent(new w.Event('visibilitychange'))
+   await new Promise(done=>setImmediate(done))
+ }
+ await visibility(true)
+ assert.equal(checks,0)
+ await visibility(false)
+ assert.equal(checks,1)
+ assert.match(get('remoteState').textContent,/新版本/)
+ await w.api.saveLabels()
+ assert.match(get('err').textContent,/其他设备已更新/)
+ assert.equal(writes,1)
+ assert.equal(reads,1)
+ assert.equal(get('vendor'),field)
+ assert.equal(field.value,'模拟存料卡')
+ assert.equal(get('initialMg').value,'1.234')
+ assert.ok(get('pop').open)
+})
+
+test('联网首页只取近期流水，取消和跨版本分页不污染全账，导出和报表用完整快照',async t=>{
+ const {remoteService}=require('../src/remote.mjs')
+ const rows=Array.from({length:107},(_,i)=>({
+   i,id:'CG260102-'+(i+1),d:'2026-01-02',t:0,a:0,b:0,w:100,
+   price:10,total:100,note:'',logs:[],files:[],pays:[]
+ }))
+ const summary={username:'模拟成员',revision:108,entries:107,receipts:true,
+   directory:{names:['模拟甲'],profiles:[{type:'公司',stock:true}],links:[[]],labels:[],archived:[],log:[]},
+   opening:[0],balances:[10700],before:57,rows:rows.slice(57)}
+ let requests=0,mode='ok',resume
+ const client=remoteService('https://ledger.example.org',async url=>{
+   requests++
+   if(url.endsWith('/summary'))return Response.json(summary)
+   if(mode==='pause')await new Promise(resolve=>{resume=resolve})
+   if(mode==='conflict')return new Response(null,{status:409})
+   const [revision,end,limit]=url.split('/').slice(-3).map(Number)
+   const before=Math.max(0,end-limit)
+   return Response.json({revision,entries:107,before,rows:rows.slice(before,end)})
+ }).session('a'.repeat(64))
+ const {w,get}=await pageFixture(t,false,{serverOnly:true,configurable:true,endpoint:client.origin,recall:async()=>client})
+ assert.equal(requests,1)
+ assert.equal(get('top').querySelectorAll('.recent button.entry').length,50)
+ assert.match(get('top').querySelector('.big').textContent,/10.700/)
+ assert.equal(get('history').hidden,true)
+ await w.api.browseHistory(-1)
+ assert.match(get('top').textContent,/第 8 至 57 笔/)
+ mode='pause'
+ const stale=w.api.openHistory()
+ assert.equal(w.handleLedgerBack(),true)
+ resume()
+ await stale
+ assert.equal(get('history').hidden,true)
+ assert.match(get('remoteState').textContent,/取消/)
+ mode='conflict'
+ await w.api.openHistory()
+ assert.match(get('remoteState').textContent,/账本已更新/)
+ assert.equal(get('history').hidden,true)
+ mode='ok'
+ await w.api.openHistory()
+ assert.equal(get('count').textContent,'107 笔')
+ assert.equal(get('rows').querySelectorAll('button.entry').length,100)
+ const report=w.api.tradeSummary('2026-01-02').all.buy
+ assert.deepEqual([report.count,report.weight,report.due],[107,10700,10700])
+ w.api.exportJournal()
+ assert.match(get('exportPreview').textContent,/107 笔流水/)
 })

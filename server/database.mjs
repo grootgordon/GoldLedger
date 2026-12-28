@@ -46,6 +46,7 @@ function postgresRows(connection){
 
 export async function postgresDatabase(options,{legacy=false}={}){
   const pool=new pg.Pool({max:6,connectionTimeoutMillis:5000,...options})
+  let receipts=false,access=false,cancellations=false,facts=false,originals=false,reporting=false,workflow=false
   pool.on('error',()=>console.error('数据库连接中断'))
   try{
     // Leave earlier backup accounts intact during upgrades.
@@ -61,15 +62,26 @@ export async function postgresDatabase(options,{legacy=false}={}){
       CREATE INDEX IF NOT EXISTS by_owner ON backups(owner,id);
       CREATE TABLE IF NOT EXISTS invites(digest bytea PRIMARY KEY,expires bigint NOT NULL);
       CREATE TABLE IF NOT EXISTS config(id integer PRIMARY KEY CHECK(id=1),content text NOT NULL);`)
+    if(!legacy){
+      const {rows}=await pool.query(`SELECT to_regclass('operation_receipts') IS NOT NULL AS receipts,
+        to_regclass('operator_access') IS NOT NULL AS access, to_regclass('cancelled_operations') IS NOT NULL AS cancellations,
+        to_regclass('ledger_totals') IS NOT NULL AS facts,to_regclass('original_checks') IS NOT NULL AS originals,
+        to_regclass('daily_facts') IS NOT NULL AS reporting,
+        to_regclass('posting_policies') IS NOT NULL AS workflow`)
+      receipts=rows[0].receipts;access=rows[0].access;cancellations=rows[0].cancellations;facts=rows[0].facts
+      originals=rows[0].originals
+      reporting=rows[0].reporting
+      workflow=rows[0].workflow
+    }
   }catch(e){await pool.end();throw e}
   return {
-    online:true,legacy,
-    rows:postgresRows(pool),
+    online:true,legacy,workflow,receipts,access,cancellations,facts,originals,
+    rows:Object.assign(postgresRows(pool),{facts,originals,reporting,workflow}),
     async transaction(work){
       const client=await pool.connect()
       try{
         await client.query('BEGIN')
-        const result=await work(postgresRows(client))
+        const result=await work(Object.assign(postgresRows(client),{facts,originals,reporting,workflow}))
         await client.query('COMMIT')
         return result
       }catch(e){await client.query('ROLLBACK');throw e}

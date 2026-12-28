@@ -1,0 +1,27 @@
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	log {
+		output discard
+	}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 65s
+			write 130s
+			idle 30s
+		}
+		max_header_size 8KiB
+	}
+}
+
+import routes.caddy
+
+{$GOLD_PUBLIC_ORIGIN} {
+	import ledger
+}
+
+http://127.0.0.1:8788 {
+	import control
+}

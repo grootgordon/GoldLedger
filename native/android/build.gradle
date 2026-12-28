@@ -1,0 +1,77 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def serviceOrigin = providers.environmentVariable('GOLD_SERVICE_ORIGIN').getOrElse('')
+if (!serviceOrigin.isEmpty()) {
+    def invalid = 'GOLD_SERVICE_ORIGIN 只接受规范化的 HTTPS 源地址'
+    if (serviceOrigin.length() > 300 || !serviceOrigin.matches('https://[a-z0-9.-]+(:[1-9][0-9]{0,4})?'))
+        throw new GradleException(invalid)
+    def address = new URI(serviceOrigin)
+    if (!address.host || address.host.endsWith('.') || address.port == 443 || address.port > 65535)
+        throw new GradleException(invalid)
+    if (address.host.matches('[0-9.]+')) {
+        def octets = address.host.tokenize('.')
+        if (octets.size() != 4 || octets.any { !it.matches('0|[1-9][0-9]{0,2}') || it.toInteger() > 255 })
+            throw new GradleException(invalid)
+    }
+}
+
+def licenseFiles = tasks.register('prepareLedgerLicense', Copy) {
+    from('../../LICENSE')
+    into(layout.buildDirectory.dir('generated/ledgerAssets'))
+    rename { 'LICENSE-GoldLedger.txt' }
+}
+
+android {
+    namespace 'org.goldledger.nativeapp'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'org.goldledger.nativeapp'
+        minSdk 26
+        targetSdk 36
+        versionCode 2
+        versionName '1.0.0-rc.2'
+        buildConfigField 'String', 'SERVICE_ORIGIN', '"' + serviceOrigin + '"'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ledgerAssets'))
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn licenseFiles }
+
+dependencies {
+    implementation 'com.google.android.material:material:1.13.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.activity:activity:1.11.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.9.4'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+}

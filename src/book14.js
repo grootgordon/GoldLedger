@@ -11,6 +11,11 @@ const tradeParty=r=>r.t===0?r.a:r.t===5?buyerOf(r):null
 const kinds=['采购','转存','存入','取出','兑换','销售','自用'],codes=['CG','ZC','CR','QC','XF','XS','ZY']
 const demo=[],zero=()=>acc.map(()=>0)
 const serverOnly=!!GoldNative.serverOnly
+// Only confirmed server objects are JSON. Local drafts can contain Blob values.
+function copyStored(value){
+  if(serverOnly&&typeof structuredClone!=='function')return JSON.parse(JSON.stringify(value))
+  return structuredClone(value)
+}
 let demoEnabled=false;if(!serverOnly)try{demoEnabled=localStorage.getItem('gold-demo-visible')==='1'}catch{}
 // local distinguishes writable ledgers from the disposable demo.
 let online=null
@@ -26,7 +31,7 @@ function toggleReminders(enabled){
 let operatorName='老板'
 let data=demo,account=-1,filter='全部',date='2026-12-24',timer,staged=[],busy=false
 const g=v=>((v||0)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}),money=v=>v==null?'未填':'¥'+(v/100).toLocaleString('en-US',{minimumFractionDigits:2}),now=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16)
-function buildRow(t,d,a,b,w,note='',price=null,total=null){return {i:data.length,id:codes[t]+d.slice(2).replaceAll('-','')+'-'+String(data.length+1).padStart(3,'0'),t,d,a,b,w,note,price,total,pays:[],files:[],logs:[]}};function add(...args){let r=buildRow(...args);data.push(r);return r}
+function buildRow(t,d,a,b,w,note='',price=null,total=null){return {i:data.length,id:codes[t]+d.slice(2).replace(/-/g,'')+'-'+String(data.length+1).padStart(3,'0'),t,d,a,b,w,note,price,total,pays:[],files:[],logs:[]}};function add(...args){let r=buildRow(...args);data.push(r);return r}
 const cash={from:'示例公司 · 示例银行  尾号 0001',to:'示例供应商甲 · 示例银行  尾号 0002',by:'示例经办人',time:'2026-12-20 10:16',amount:10000,files:[]}
 add(0,'2026-12-20',0,0,100000,'示例采购，供应商确认存入。',1,10000).pays.push(cash)
 add(1,'2026-12-20',0,acc.indexOf('示例供应商丙'),30000,'示例转存，尚未换货。')

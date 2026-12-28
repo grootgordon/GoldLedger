@@ -1,0 +1,217 @@
+name: goldledger
+
+x-db: &database
+  PGHOST: /var/run/postgresql
+  PGPORT: "5432"
+  PGDATABASE: goldledger
+  GOLD_PG_SCHEMA: ledger
+
+x-tools: &tools
+  image: goldledger-tools:${GOLD_IMAGE_TAG:-local}
+  pull_policy: never
+  profiles: ["ops"]
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment: *database
+  tmpfs:
+    - /tmp:mode=1777,nosuid,nodev,size=128m
+  volumes:
+    - socket:/var/run/postgresql:ro
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    restart: unless-stopped
+    network_mode: none
+    shm_size: 128m
+    stop_grace_period: 90s
+    environment:
+      POSTGRES_DB: goldledger
+      POSTGRES_PASSWORD_FILE: /run/secrets/cluster
+      POSTGRES_INITDB_ARGS: "--auth-local=scram-sha-256 --auth-host=scram-sha-256 --encoding=UTF8 --locale=C"
+    command:
+      - postgres
+      - -c
+      - listen_addresses=
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_parameter_max_length_on_error=0
+    volumes:
+      - ledger:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    secrets: [cluster]
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(cat /proc/1/comm) = postgres && PGPASSWORD=$$(cat /run/secrets/cluster) psql -X -h /var/run/postgresql -U postgres -d postgres -qAtc 'SELECT 1' | grep -qx 1"]
+      interval: 8s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: "8m"
+        max-file: "3"
+
+  provision:
+    <<: *tools
+    command: ["provision"]
+    secrets: [cluster, deployer, service, exporter]
+
+  tools:
+    <<: *tools
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: tools
+    secrets: [deployer]
+
+  archiver:
+    <<: *tools
+    image: goldledger-archive:${GOLD_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: archive
+    environment:
+      <<: *database
+      PGUSER: gl_archive
+      GOLD_PG_PASSWORD_FILE: /run/secrets/exporter
+    logging:
+      driver: none
+    command: ["dump"]
+    secrets: [exporter]
+
+  loader:
+    <<: *tools
+    image: goldledger-archive:${GOLD_IMAGE_TAG:-local}
+    environment:
+      <<: *database
+      PGUSER: gl_deploy
+      GOLD_PG_PASSWORD_FILE: /run/secrets/deployer
+    logging:
+      driver: none
+    command: ["restore"]
+    secrets: [deployer]
+
+  app:
+    image: goldledger-app:${GOLD_IMAGE_TAG:-local}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: service
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 95s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 1536m
+    tmpfs:
+      - /tmp:mode=1777,noexec,nosuid,nodev,size=128m
+    environment:
+      <<: *database
+      PGUSER: gl_runtime
+      GOLD_BIND: 0.0.0.0
+      GOLD_TRUSTED_PROXY: 172.29.58.2
+      GOLD_PUBLIC_ORIGIN: ${GOLD_PUBLIC_ORIGIN:?required}
+      GOLD_ADMIN_FILE: /run/secrets/admin
+      GOLD_PG_PASSWORD_FILE: /run/secrets/service
+      GOLD_METRICS_FILE: /run/secrets/metrics
+    volumes:
+      - socket:/var/run/postgresql:ro
+    secrets: [admin, service, metrics]
+    networks:
+      private:
+        ipv4_address: 172.29.58.3
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/readyz',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 12s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: local
+      options:
+        max-size: "4m"
+        max-file: "3"
+
+  edge:
+    image: goldledger-edge:${GOLD_IMAGE_TAG:-local}
+    pull_policy: never
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: ingress
+    restart: unless-stopped
+    stop_grace_period: 95s
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      GOLD_PUBLIC_ORIGIN: ${GOLD_PUBLIC_ORIGIN:?required}
+    volumes:
+      - certificates:/data
+    tmpfs:
+      - /tmp:mode=1777,noexec,nosuid,nodev,size=16m
+      - /config:mode=0700,uid=10001,gid=10001,noexec,nosuid,nodev,size=4m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      - "127.0.0.1:8788:8788"
+    networks:
+      internet:
+        gw_priority: 1
+      private:
+        ipv4_address: 172.29.58.2
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: local
+      options:
+        max-size: "4m"
+        max-file: "3"
+
+networks:
+  internet: {}
+  private:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.58.0/28
+
+volumes:
+  ledger: {}
+  socket: {}
+  certificates: {}
+
+secrets:
+  cluster:
+    file: ${GOLD_SECRET_DIR:?required}/cluster
+  deployer:
+    file: ${GOLD_SECRET_DIR:?required}/deployer
+  exporter:
+    file: ${GOLD_SECRET_DIR:?required}/exporter
+  service:
+    file: ${GOLD_SECRET_DIR:?required}/service
+  admin:
+    file: ${GOLD_SECRET_DIR:?required}/admin
+  metrics:
+    file: ${GOLD_SECRET_DIR:?required}/metrics

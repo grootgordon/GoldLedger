@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.0.0-rc.2</Version>
+    <Product>黄金账户 · 联网版</Product>
+    <Company>GoldLedger</Company>
+    <Authors>GoldLedger</Authors>
+    <Copyright>GoldLedger contributors</Copyright>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap>
+    <NuGetAudit>true</NuGetAudit>
+  </PropertyGroup>
+</Project>

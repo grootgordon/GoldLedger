@@ -24,4 +24,13 @@ async function bundle(out,online,hosted){
   }
   await writeFile(out+'index.html',html.replace("default-src 'none';","default-src 'none'; connect-src 'self' "+allow+";"))
   await build({define:{__DESKTOP__:String(desktop),__SERVICE__:JSON.stringify(service)},entryPoints:[online?'src/connected.mjs':'src/native.mjs'],outfile:out+'native.js',bundle:true,format:'iife',globalName:'GoldNative',target:['safari15.4','chrome103'],minify:true,legalComments:'eof'})
+  if(hosted){
+    await mkdir(out+'enterprise',{recursive:true})
+    await copyFile('src/enterprise/index.html',out+'enterprise/index.html')
+    await copyFile('src/enterprise/style.css',out+'enterprise/app.css')
+    await build({entryPoints:['src/enterprise/app.mjs'],outfile:out+'enterprise/app.js',
+      bundle:true,format:'iife',target:['safari15.4','chrome103'],minify:true,legalComments:'eof'})
+    await build({entryPoints:['server/operators.js'],outfile:out+'enterprise/admin.js',
+      bundle:true,format:'iife',target:['safari15.4','chrome103'],minify:true,legalComments:'eof'})
+  }
 }

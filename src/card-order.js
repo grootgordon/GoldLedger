@@ -23,7 +23,7 @@ function reorderCards(order,visible,from,to){
 }
 async function saveCardOrder(order){
   if(writing||switching)return
-  const next=structuredClone(directory)
+  const next=copyStored(directory)
   if(order)next.cardOrder=order
   else delete next.cardOrder
   if(!await storeDirectory(next,order?'调整存料卡顺序':'恢复存料卡默认排序'))return

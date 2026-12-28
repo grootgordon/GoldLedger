@@ -94,3 +94,16 @@ GoogleService-Info.plist
 
 /dist/
 /desktop/www/
+
+# Reviewed enterprise schema only. Never include SQL dumps.
+!/prisma/migrations/0001_baseline/migration.sql
+/server/generated/
+!/prisma/migrations/0002_receipts/migration.sql
+!/prisma/migrations/0003_access/migration.sql
+!/prisma/migrations/0004_cancelled/migration.sql
+!/prisma/migrations/0005_totals/migration.sql
+!/prisma/migrations/0006_originals/migration.sql
+!/prisma/migrations/0007_reporting/migration.sql
+!/prisma/migrations/0008_workflow/migration.sql
+*.age
+*.pgdump

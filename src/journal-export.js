@@ -259,7 +259,7 @@ async function embedPictures(items,state){
       total+=blob.size
       if(total>24*1024*1024)throw Error('image-limit')
       const bytes=new Uint8Array(await blob.arrayBuffer())
-      item.target.pictures??=[]
+      if(!item.target.pictures)item.target.pictures=[]
       item.target.pictures.push({bytes,width,height,type:item.file.type})
     }catch(error){
       if(error.message==='image-limit')throw error

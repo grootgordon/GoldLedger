@@ -1,0 +1,245 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../server/generated"
+  moduleFormat        = "cjs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model Operator {
+  id       Int     @id @default(autoincrement())
+  username String  @unique
+  salt     Bytes
+  verifier Bytes
+  enabled  Boolean @default(true)
+
+  @@map("operators")
+}
+
+model Session {
+  digest     Bytes    @id
+  operatorId Int      @map("operator_id")
+  expires    DateTime @db.Timestamptz(6)
+
+  @@index([operatorId], map: "session_owner")
+  @@map("sessions")
+}
+
+model CompanyBook {
+  id        Int  @id
+  revision  Int  @default(0)
+  entries   Int  @default(0)
+  directory Json
+  opening   Json @default("[]")
+  balances  Json @default("[]")
+
+  @@map("company_book")
+}
+
+model Entry {
+  seq       Int    @id
+  reference String @unique
+  document  Json
+
+  @@map("entries")
+}
+
+model Original {
+  asset   String @id
+  seq     Int
+  mime    String
+  payload Bytes
+
+  @@map("originals")
+}
+
+model LedgerEvent {
+  revision   Int      @id
+  operatorId Int      @map("operator_id")
+  action     String
+  recorded   DateTime @default(now()) @db.Timestamptz(6)
+  reference  String?
+
+  @@map("ledger_events")
+}
+
+model OperationReceipt {
+  operationId String   @id @map("operation_id")
+  operatorId  Int      @map("operator_id")
+  requestHash String   @map("request_hash")
+  revision    Int      @unique
+  result      Json?
+  expires     DateTime @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamptz(6)
+
+  @@index([expires], map: "receipt_expiry")
+  @@map("operation_receipts")
+}
+
+model OperatorAccess {
+  operatorId Int     @id @map("operator_id")
+  role       String
+  paired     Boolean @default(false)
+
+  @@map("operator_access")
+}
+
+model DeviceSession {
+  id      Int      @id @default(autoincrement())
+  digest  Bytes    @unique
+  device  String
+  created DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("device_sessions")
+}
+
+model DeviceInvite {
+  digest     Bytes    @id
+  operatorId Int      @unique @map("operator_id")
+  issuedBy   Int      @map("issued_by")
+  expires    DateTime @default(dbgenerated("(now() + '00:05:00'::interval)")) @db.Timestamptz(6)
+
+  @@index([issuedBy], map: "invite_issuer")
+  @@map("device_invites")
+}
+
+model SecurityEvent {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?     @map("actor_id")
+  subjectId Int?     @map("subject_id")
+  action    String
+  recorded  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([subjectId, id], map: "security_subject")
+  @@map("security_events")
+}
+
+model CancelledOperation {
+  operationId String   @id @map("operation_id")
+  operatorId  Int      @map("operator_id")
+  revision    Int
+  cancelled   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([operatorId], map: "cancelled_owner")
+  @@map("cancelled_operations")
+}
+
+model EntryFact {
+  seq         Int     @id
+  reference   String  @unique
+  kind        Int
+  source      Int
+  destination Int
+  buyer       Int?
+  day         String
+  note        String
+  weight      BigInt
+  total       BigInt?
+  paid        BigInt
+  voided      Boolean
+
+  @@index([day, seq], map: "facts_by_date")
+  @@index([kind, seq], map: "facts_by_kind")
+  @@index([source, seq], map: "facts_by_source")
+  @@index([destination, seq], map: "facts_by_destination")
+  @@index([buyer, seq], map: "facts_by_buyer")
+  @@map("entry_facts")
+}
+
+model PaymentFact {
+  seq    Int
+  line   Int
+  day    String
+  amount BigInt
+
+  @@id([seq, line])
+  @@index([day, seq], map: "payments_by_date")
+  @@map("payment_facts")
+}
+
+model LedgerTotal {
+  id       Int    @id
+  revision Int
+  entries  Int
+  dueIn    BigInt @map("due_in")
+  dueOut   BigInt @map("due_out")
+  overpaid BigInt
+  unpriced Int
+
+  @@map("ledger_totals")
+}
+
+model OriginalCheck {
+  asset  String @id
+  size   Int
+  digest Bytes
+
+  @@map("original_checks")
+}
+
+model DailyFact {
+  day        String
+  kind       Int
+  validCount Int     @map("valid_count")
+  voidCount  Int     @map("void_count")
+  unpriced   Int
+  weight     Decimal @db.Decimal(26, 0)
+  amount     Decimal @db.Decimal(26, 0)
+  settled    Decimal @db.Decimal(26, 0)
+
+  @@id([day, kind])
+  @@map("daily_facts")
+}
+
+model EntryTerm {
+  seq   Int      @id
+  terms String[]
+
+  @@index([terms], type: Gin, map: "terms_search")
+  @@map("entry_terms")
+}
+
+model PostingPolicy {
+  operatorId Int    @id @map("operator_id")
+  mode       String
+
+  @@map("posting_policies")
+}
+
+model PostingDocument {
+  id               Int      @id @default(autoincrement())
+  operationId      String   @unique @map("operation_id")
+  operatorId       Int      @map("operator_id")
+  requestHash      String   @map("request_hash")
+  mode             String
+  state            String
+  command          Json
+  submitted        DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  receivedRevision Int      @map("received_revision")
+  revision         Int?     @unique
+  reference        String?
+
+  @@index([operatorId, id(sort: Desc)], map: "posting_member")
+  @@index([state, id(sort: Desc)], map: "posting_work")
+  @@map("posting_documents")
+}
+
+model PostingEvent {
+  id          Int      @id @default(autoincrement())
+  operationId String   @unique @map("operation_id")
+  requestHash String   @map("request_hash")
+  actorId     Int      @map("actor_id")
+  memberId    Int      @map("member_id")
+  action      String
+  documentId  Int?     @unique @map("document_id")
+  mode        String
+  previous    String?
+  reason      String?
+  recorded    DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+
+  @@index([memberId, id(sort: Desc)], map: "posting_history")
+  @@map("posting_events")
+}

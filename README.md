@@ -13,12 +13,14 @@ GoldLedger 是一款开源的金料进销存账本。用存料卡记录金料存
 | 适用场景 | 在一台设备上独立记账 | 多人或多台设备共用一本账 |
 | 数据存储 | 移动端用 SQLite，浏览器用 IndexedDB | 服务端用 PostgreSQL，客户端不保存账本副本 |
 | 网络要求 | 安装后的移动应用可离线记账，默认 Android 包无网络权限 | 登录和保存均需连接服务器 |
-| 账号 | 无需登录 | 管理员为每位成员创建账号 |
+| 账号 | 无需登录 | 账本管理者可发一次性加入码，也可由管理员创建密码账号 |
 | 备份 | 导出本机账本和凭证 | 由部署方备份数据库和原图 |
+
+联网版默认直接记账。多人可以同时记不同的单，管理者还可以为指定成员开启[事后复核或审核后记账](docs/online.md#有人帮忙时怎样核对)。
 
 两个版本独立运行。联网版不会自动上传或合并单机账本，断线后也不会切换到本机记账。单机网页版提供的可选云备份只保存手动上传的快照。
 
-**企业联网版目前处于开发阶段**，支持按公司独立部署，尚无官方托管服务。每个实例管理一本账，所有成员都能查看、记账、作废和导出。试用时请使用虚构数据。
+**企业联网版 1.0.0 RC 1 仅供隔离验收。** 每个实例管理一本账，成员按只读、记账或管理账本权限使用。已升级的原有成员保留原权限。尚无官方托管服务。请使用虚构数据，先看[各平台验收结论](docs/online-acceptance.md)和[两台设备一起试](docs/ready-check.md)。
 
 ## 快速开始
 
@@ -42,18 +44,11 @@ npm start
 
 ### 自托管联网版
 
-需要 PostgreSQL 和一个有权在专用数据库中建表的角色。两个版本默认都使用端口 8787，切换前请先停止已运行的服务，或通过 `PORT` 指定其他端口。
+1. 从[联网版使用指南](docs/online.md)了解各平台的交付状态。准备隔离的 Linux 测试机和空白实例，按[部署手册](docs/deployment.md)建站或按[升级指引](docs/upgrade.md)接管旧库副本。运行服务使用 TypeScript、Prisma ORM 和 PostgreSQL，所有迁移严格禁止外键。
+2. 管理员通过部署机的受限管理入口建立第一个账本管理者。日常登录使用业务域名和个人凭据。打开「我的 → 添加设备」，用 5 分钟内有效、一次使用的加入码授权另一端。无需共用密码。浏览器仅在当前页保持登录。
+3. 先用[合成场景](docs/native-checklist.md)核对两端结存、撤销、原图及丢失响应时的确认流程。正式使用前完成[备份和隔离还原](docs/backup-recovery.md)、[安全检查](docs/security.md)与平台验收。
 
-```sh
-createdb goldledger_online
-npm run online
-```
-
-1. 在服务主机上打开[管理后台](http://127.0.0.1:8787/admin)。首次启动会生成管理密钥，默认存放在 `private/online-admin.key`。
-2. 用管理密钥创建记账账号，再使用该账号登录[企业账本](http://127.0.0.1:8787/)。浏览器刷新页面后需要重新登录。
-3. 其他设备接入前，先为服务配置 HTTPS 域名。打开联网版客户端，填写域名、用户名和密码。原生客户端会使用系统凭据存储保管会话，以便下次自动连接。
-
-服务默认只监听回环地址。部署到服务器前，请阅读[数据库配置、反向代理与备份说明](docs/online.md#私有化部署)。服务端可以读取账本和原图，请限制管理后台及数据库的访问范围。
+原有本机试用入口 `npm run online` 在没有指定企业 schema 时仅供旧接口验证。新部署从[生产入口](docs/online-production.md)开始。
 
 ## 记账示例
 
@@ -80,12 +75,14 @@ npm run online
 | --- | --- | --- |
 | Android 单机调试包 | `bash scripts/android-debug.sh` | JDK 21、Android SDK 36 |
 | Android 单机发布前检查 | `bash scripts/android-release-check.sh` | 先执行 `npm ci`，另需 Android Build Tools 与 unzip，生成未签名包 |
-| Android 联网调试包 | `npm run android:online` | JDK 21、Android SDK 36 |
-| iOS 联网模拟器应用 | `npm run ios:online` | macOS、Xcode、CocoaPods |
-| Windows 和 macOS 联网客户端 | `npm run desktop` | Go 1.27、Bash，构建 macOS 应用需在 Mac 上运行 |
-| 联网服务端与 iOS 工程源码包 | `npm run package:online` | Git 工作区、Node.js 24 |
+| Android 原生联网版 | `npm run android:online`，调试用 `npm run android:online:debug` | JDK 17 或 21、Android SDK 36。正式配置产物未签名 |
+| iOS 原生工程 | `npm run ios:online`，完整验收 `npm run ios:online:check` | Mac 和完整 Xcode，工程使用 SwiftUI |
+| macOS 原生通用包 | `npm run macos:online` | Mac、Swift、macOS SDK。Intel 和 Apple 芯片共用一个包 |
+| Windows 原生联网版 | `npm run windows:online` | .NET 10 SDK，生成 x64、ARM64 自包含 WPF 程序 |
+| 联网源码、部署和独立 iOS 工程 | `npm run package:online` | Node.js 24，使用已核对的文件清单 |
+| 本地综合验收包 | `npm run package:rc` | 先在同一份源码上完成三个原生二进制构建，iOS 提供独立源码 |
 
-Android 单机调试包生成在 `android/app/build/outputs/apk/debug/`，联网构建产物位于 `dist/`。也可以在 GitHub Actions 中手动运行[单机版构建](.github/workflows/mobile.yml)或[联网版构建](.github/workflows/online.yml)。
+Android 单机调试包生成在 `android/app/build/outputs/apk/debug/`。联网原生构建位于 `dist/native/`，验收包和校验文件位于 `dist/`。可查看[单机版构建](.github/workflows/mobile.yml)及[联网版回归](.github/workflows/online.yml)。联网工作流只检查，不发布。
 
 ## 参与开发
 

@@ -1,7 +1,7 @@
 // Native persistence. The demo stays in memory and is never written to the book.
 const today=()=>now().slice(0,10)
 const attachments=r=>[...r.files,...r.pays.flatMap(p=>p.files)]
-const copyRow=i=>structuredClone(data[i])
+const copyRow=i=>copyStored(data[i])
 async function loadImages(){
   const list=dlg.querySelectorAll('img[data-pic]')
   for(const img of list){
@@ -42,14 +42,14 @@ function backupNotice(){
     (GoldNative.desktop?'仅存此电脑':GoldNative.browser?'仅存此浏览器':'仅存本机')+(revision?'':'，请定期异地备份')
   $('notice').innerHTML='离线账本 · '+state+(revision?btn('去备份','manage()'):'')
 }
-async function readBook(source){
+async function readBook(source,offset=0){
   const store=source||await activeStore(),snap=await store.read()
   const directory=readDirectory(snap?.directory?.names||[],snap?.directory)
   const opening=snap?.opening||directory.names.map(()=>0)
   valid(opening.length===directory.names.length&&opening.every(Number.isSafeInteger))
   valid(opening.every((n,i)=>directory.names[i]!==null||n===0))
   const rows=snap?.rows||[]
-  valid(rows.every((r,i)=>r.i===i&&[r.a,r.b].every(n=>Number.isInteger(n)&&n>=0&&!!directory.names[n])))
+  valid(rows.every((r,i)=>r.i===i+offset&&[r.a,r.b].every(n=>Number.isInteger(n)&&n>=0&&!!directory.names[n])))
   valid(rows.every(r=>typeof r.id==='string'&&/^[A-Za-z0-9-]+$/.test(r.id)&&/^\d{4}-\d{2}-\d{2}$/.test(r.d)&&
     Number.isSafeInteger(r.w)&&r.w>0&&[0,1,2,3,4,5,6].includes(r.t)&&Array.isArray(r.logs)&&
     attachments(r).every(f=>!('url' in f||'blob' in f))))
@@ -103,7 +103,11 @@ async function persist(rows,balances,dir=directory){
       fail('凭证未保存。请移除本次选择的图片，重新从本机选择 JPG、PNG 或 WebP 原图，再试一次。')
       return false
     }
+    if(serverOnly&&!online)return false
     if(online){
+      if(error.status===401){expireSession(online);return false}
+      if(error.unconfirmed){fail('上一笔结果待确认，请先核对，切勿重录。');return false}
+      if(error.status===410||error.status===403||error.cancelled){fail(error.message);return false}
       fail(error.message==='conflict'?'其他设备已更新，未覆盖。请记下输入，关闭表单后点「刷新」再核对。':
         [401,413,422,429].includes(error.status)?error.message:
         '未能确认联网保存结果。请保留输入，联网后先刷新核对，避免重复记账。')
@@ -263,6 +267,7 @@ $('lens').innerHTML=icon('search')
 $('q').oninput=list
 window.handleLedgerBack=()=>{
   if(serverOnly&&!online)return cancelConnection()
+  if(serverOnly&&cancelHistory())return true
   if(writing||switching||exporting||nativeMenuOpen)return true
   if($('proofReview')?.open){$('proofCancel').click();return true}
   if($('discardEntry').open){$('discardEntry').close();return true}

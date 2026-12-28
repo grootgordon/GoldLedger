@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "strict": true,
+    "rewriteRelativeImportExtensions": true,
+    "skipLibCheck": true,
+    "rootDir": "server",
+    "outDir": "dist/server",
+    "noEmitOnError": true,
+    "types": ["node"]
+  },
+  "include": ["server/db/**/*.ts", "server/db/**/*.mts", "server/http/**/*.mts", "server/ops/**/*.mts"]
+}

@@ -26,7 +26,7 @@ function mountDateFields(root){
 
     function display(){
       const [datePart,timePart]=input.value.split('T')
-      const formatted=datePart.replaceAll('-','.')
+      const formatted=datePart.replace(/-/g,'.')
       const shown=datePart===today()&&!timed?(overview?'今天':'今天 · '+formatted):formatted
       day.innerHTML=icon('calendar')+'<span>'+(timed?title.replace('时间','日期'):title)+'</span><strong>'+esc(shown)+'</strong>'
       if(time)time.innerHTML=icon('clock')+'<span>'+esc(title)+'</span><strong>'+esc(timePart)+'</strong>'

@@ -20,3 +20,8 @@
 - 默认 Android 包保持断网可用。服务不可达不得阻断本机记账，上传或替换账本须由用户明确发起。
 - 重量用整数毫克，金额用整数分。转存只写一单，增加和扣减相抵。作废保留原单和凭证。供应商编号不可重排或复用。
 - 存储变动需覆盖旧数据读入、失败回滚和原图回读。提交前运行 `npm test` 与 `npm run build`，界面改动另验小屏和桌面。
+
+## 联网版与架构决策
+
+- 开发联网版前先查 [ADR 索引](docs/adr/README.md)和[协作任务表](docs/online-work.md)。按任务范围工作，逐项验证和冻结决策，修改已冻结决策时另立 ADR。[生产级改造主提示词](docs/prompts/online-production.md)供启动改造任务时使用。
+- 联网服务端目标为 TypeScript + Prisma ORM + PostgreSQL。NestJS 按需论证。所有数据库结构和迁移严禁使用外键，按 [ADR-0004](docs/adr/0004-no-foreign-keys.md)验证零外键与引用完整性。

@@ -121,7 +121,7 @@ async function storeDirectory(dir,description,initial=0){
 async function saveLabels(){
   if(writing)return
   if(val('tagText')&&!addLabel())return
-  const next=structuredClone(directory)
+  const next=copyStored(directory)
   let {i,picked,labels,resume}=editDraft
   const isNew=i===-1
   const name=val('vendor')
@@ -157,7 +157,7 @@ function changeTag(k,remove){
   const message=fresh?'':('<div class="notice full">「'+labelName(k)+'」关联 '+usage(k)+' 张存料卡。'+(remove?'删除后将解除所有关联，存料卡、流水和凭证仍保留。':'更名会同步更新这些存料卡的标签。')+'</div>')
   formOpen(fresh?'新建标签':remove?'删除标签':'修改标签名称',message+(remove?'':field('rename','标签名称','text','maxlength="32" value="'+(fresh?'':labelName(k))+'"',true)),
     async()=>{
-      const next=structuredClone(directory)
+      const next=copyStored(directory)
       const name=remove?'':val('rename')
       if(!remove){
         if(!legalLabel(name))return
@@ -181,7 +181,7 @@ function confirmRemoveVendor(i){
 }
 async function removeVendor(i){
   if(writing||!activeVendor(i))return
-  const next=structuredClone(directory),used=hasHistory(i)
+  const next=copyStored(directory),used=hasHistory(i)
   if(used)next.archived.push(i)
   else{next.names[i]=null;next.links[i]=[];next.profiles[i]=null}
   if(!await storeDirectory(next,(used?'停用':'删除')+'存料卡 '+acc[i]))return
@@ -196,7 +196,7 @@ function archivedVendors(){
 }
 async function restoreVendor(i){
   if(writing||!directory.archived.includes(i))return
-  const next=structuredClone(directory)
+  const next=copyStored(directory)
   next.archived=next.archived.filter(id=>id!==i)
   if(!await storeDirectory(next,'恢复存料卡 '+acc[i]))return
   selection=[];nameQuery='';dlg.close();render();toast('存料卡已恢复')
@@ -217,7 +217,7 @@ async function cleanExamples(){
   if(!local||writing)return
   const ids=unusedExamples()
   if(!ids.length)return
-  const next=structuredClone(directory)
+  const next=copyStored(directory)
   for(const i of ids){next.names[i]=null;next.profiles[i]=null}
   if(!await storeDirectory(next,'清理示例存料卡 '+ids.map(i=>acc[i]).join('、')))return
   dlg.close();selection=[];nameQuery='';reset();render()

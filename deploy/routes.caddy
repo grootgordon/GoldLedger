@@ -1,0 +1,36 @@
+(ledger) {
+	@local path /admin /admin.* /api/admin /api/admin/* /metrics /readyz /livez
+	respond @local 404
+	request_body {
+		max_size 32MiB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy {$GOLD_WEB_UPSTREAM:app:8787} {
+		header_up -Forwarded
+		header_up -X-Real-IP
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 75s
+			keepalive 4s
+		}
+	}
+}
+
+(control) {
+	request_body {
+		max_size 4KiB
+	}
+	header -Server
+	reverse_proxy {$GOLD_CONTROL_UPSTREAM:app:8788} {
+		header_up -Forwarded
+		header_up -X-Real-IP
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 20s
+			keepalive 4s
+		}
+	}
+}

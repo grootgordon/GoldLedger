@@ -64,7 +64,7 @@ function csv({cols,rows}){
     if(value==null)return ''
     if(typeof value==='number')return value.toFixed(cols[i][2])
     // Quote delimiters and disarm spreadsheet formulas, even after whitespace.
-    const s=String(value).replaceAll('"','""')
+    const s=String(value).replace(/"/g,'""')
     return '"'+(/^[\s\p{Cc}\p{Cf}]*[=+\-@＝＋－＠]/u.test(s)?"'":'')+s+'"'
   }
   const line=row=>row.map(field).join(',')
@@ -83,7 +83,7 @@ function cell(ref,v,style){
   const start='<c r="'+ref+'" s="'+style+'"'
   if(typeof v==='number')return start+'><v>'+v+'</v></c>'
   const text=String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'')
-    .replace(/_x([0-9a-f]{4})_/gi,'_x005F_x$1_').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replace(/_x([0-9a-f]{4})_/gi,'_x005F_x$1_').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   if(text.length>32767)throw Error('cell-limit')
   return start+' t="inlineStr"><is><t xml:space="preserve">'+text+'</t></is></c>'
 }

@@ -1,0 +1,17 @@
+<resources>
+    <color name="surface">#101B19</color>
+    <color name="paper">#192B28</color>
+    <color name="ink">#EAF6F1</color>
+    <color name="secondary">#B7CEC5</color>
+    <color name="primary">#80E0CE</color>
+    <color name="on_primary">#00382F</color>
+    <color name="tinted">#17473F</color>
+    <color name="on_tinted">#C2F9EA</color>
+    <color name="line">#39514A</color>
+    <color name="outline">#94B4A8</color>
+    <color name="caution">#FFDEA2</color>
+    <color name="caution_surface">#4F3406</color>
+    <color name="danger">#FFB3AC</color>
+    <color name="danger_surface">#5A1A1B</color>
+    <color name="on_danger">#500000</color>
+</resources>

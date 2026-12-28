@@ -1,61 +1,155 @@
-name: Online development builds
+name: Online candidate checks
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'src/**'
+      - 'native/**'
+      - 'prisma/**'
+      - 'prisma.config.ts'
+      - 'tsconfig.server.json'
+      - 'deploy/**'
+      - '.dockerignore'
+      - 'tests/**'
+      - 'package*.json'
+      - 'scripts/**'
+      - 'docs/**'
+      - 'android/gradle/wrapper/**'
+      - 'android/gradlew'
+      - 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'
+      - 'ios/App/App/Assets.xcassets/**'
+      - '.github/workflows/online.yml'
+
 permissions:
   contents: read
+env:
+  CHECKPOINT_DISABLE: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+  DOTNET_NOLOGO: '1'
+  NO_COLOR: '1'
+
 jobs:
   postgres:
-    runs-on: ubuntu-latest
-    container: node:24-bookworm
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_DB: goldledger_online
-          POSTGRES_HOST_AUTH_METHOD: trust
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 3s --health-retries 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 24
-      - run: npm ci
-      - run: npm run build && npm test
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: PostgreSQL 17, Chrome, TLS, operational checks and clean rebuild
         env:
-          GOLD_PG_TEST: '1'
-          PGHOST: postgres
-          PGUSER: postgres
-  ios:
-    needs: postgres
-    runs-on: macos-latest
+          GL_RUNNER: ${{ runner.environment }}
+        run: bash tests/ci-linux.sh service
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 24
-      - run: npm ci && npm run ios:online
-      - uses: actions/upload-artifact@v4
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          name: GoldLedger-iOS-simulator
-          path: dist/GoldLedger-iOS-simulator.zip
-          if-no-files-found: error
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build images and restore to separate volumes
+        env:
+          GL_RUNNER: ${{ runner.environment }}
+        run: bash tests/ci-linux.sh compose
+
   android:
-    needs: postgres
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 24
-      - uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm ci && npm run android:online
-      - uses: actions/upload-artifact@v4
+      - name: Android unit tests, lint and unsigned release
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' >/dev/null 2>&1
+          bash native/android/build.sh test >/dev/null 2>&1
+          npm ci --no-fund --no-audit >/dev/null 2>&1
+          npm run android:online >/dev/null 2>&1
+      - name: Isolated Android native tests
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GL_RUNNER: ${{ runner.environment }}
+        run: bash tests/ci-linux.sh android
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          name: GoldLedger-Android-online
-          path: dist/GoldLedger-Android-online-debug.apk
-          if-no-files-found: error
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Native core, WPF windows and architecture check
+        shell: pwsh
+        run: |
+          npm ci --no-fund --no-audit *> $null
+          if ($LASTEXITCODE) { throw 'Dependency installation failed' }
+          dotnet run --project native/windows/Checks --configuration Release *> $null
+          if ($LASTEXITCODE) { throw 'Native core checks failed' }
+          dotnet run --project native/windows/UiChecks --configuration Release *> $null
+          if ($LASTEXITCODE) { throw 'Native window checks failed' }
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          node scripts/native-review.mjs windows "--arch=$arch" *> $null
+          if ($LASTEXITCODE) { throw 'Native package check failed' }
+
+  apple:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Mac native checks and universal package
+        run: |
+          set -euo pipefail
+          npm ci --no-fund --no-audit >/dev/null 2>&1
+          bash native/apple/test.sh --press --render >/dev/null 2>&1
+          npm run macos:online >/dev/null 2>&1
+          bash native/apple/verify-macos.sh
+      - name: Device compile and isolated simulator UI
+        if: matrix.os == 'macos-15'
+        run: |
+          set -euo pipefail
+          npm run ios:online
+          npm run ios:online:check

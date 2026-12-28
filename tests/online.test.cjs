@@ -1,3 +1,4 @@
+const {readFileSync}=require('node:fs')
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {once}=require('node:events')
@@ -8,6 +9,9 @@ const {postgresDatabase}=require('../server/database.mjs')
 const {ledgerServer}=require('../server/service.mjs')
 const {Client}=require('pg')
 
+if(process.env.GOLD_PG_TEST){
+  assert.ok(process.env.PGHOST&&process.env.PGUSER&&process.env.PGDATABASE,'必须显式指定隔离测试库')
+}
 const directory={names:['测试甲','测试乙'],labels:[],links:[[],[]],log:[]}
 const opening=[2000,0]
 const row=()=>({i:0,id:'ZC-1',d:'2026-01-02',t:1,a:0,b:1,w:500,note:'',files:[],pays:[],logs:[]})
@@ -113,22 +117,31 @@ test('原生服务仅允许 HTTPS 域名和桌面回环测试地址',()=>{
   for(const bad of ['http://127.0.0.1:8787','http://ledger.example.org','user@example.org','ledger.example.org/api','ledger.example.org?a','ledger.example.org#b'])assert.throws(()=>serviceOrigin(bad))
 })
 
-test('企业服务独立认证、原子记账、余额、并发拒绝、原图回滚和会话撤销',{skip:!process.env.GOLD_PG_TEST},async t=>{
+for(const driver of ['pg','prisma']){
+test(driver+' 企业服务独立认证、原子记账、余额、并发拒绝、原图回滚和会话撤销',{skip:!process.env.GOLD_PG_TEST},async t=>{
   const config={host:process.env.PGHOST||(process.platform==='darwin'?'/tmp':'localhost'),database:process.env.PGDATABASE||'goldledger_online'}
   const setup=new Client(config)
   await setup.connect()
   const schema='company_test_'+randomBytes(8).toString('hex')
   await setup.query('CREATE SCHEMA '+schema)
-  const db=await postgresDatabase({...config,options:'-c search_path='+schema})
-  const adminKey=randomBytes(32).toString('hex')
-  const server=ledgerServer({database:db,adminKey})
-  server.listen(0,'127.0.0.1')
-  await once(server,'listening')
+  let server
   t.after(async()=>{
-    await new Promise(done=>server.close(done))
+    if(server?.listening)await new Promise(done=>server.close(done))
     await setup.query('DROP SCHEMA '+schema+' CASCADE')
     await setup.end()
   })
+  const options={...config,options:'-c search_path='+schema}
+  const db=driver==='pg'?await postgresDatabase(options):await (async()=>{
+    const {prismaDatabase}=require('../dist/server/db/prisma.js')
+    await setup.query('SET search_path TO '+schema)
+    await setup.query(readFileSync('prisma/migrations/0001_baseline/migration.sql','utf8'))
+    await setup.query(readFileSync('prisma/migrations/0002_receipts/migration.sql','utf8'))
+    return prismaDatabase(config,schema)
+  })()
+  const adminKey=randomBytes(32).toString('hex')
+  server=ledgerServer({database:db,adminKey})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
   const base='http://127.0.0.1:'+server.address().port
   const api=remoteService(base)
   const admin=async(path,body)=>fetch(base+'/api/admin/'+path,{
@@ -150,6 +163,7 @@ test('企业服务独立认证、原子记账、余额、并发拒绝、原图�
   assert.equal((await fetch(base+'/api/admin/operators',{headers:bearer})).status,401)
   assert.equal((await fetch(base+'/api/book/0',{headers:bearer,method:'POST',body:'x'})).status,404)
   assert.deepEqual((await a.read()).rows,[])
+  for(const client of [a,b])assert.equal((await client.summary()).receipts,driver==='prisma')
   const dir={names:[],labels:[],profiles:[],links:[],archived:[]}
   for(const name of ['测试卡甲','测试卡乙']){
     dir.names.push(name);dir.profiles.push({type:'公司',stock:true});dir.links.push([])
@@ -192,7 +206,17 @@ test('企业服务独立认证、原子记账、余额、并发拒绝、原图�
   await a.logout()
   await assert.rejects(a.read(),{status:401})
   const fresh=await api.login(username,password)
-  await admin('access',{id,enabled:false})
+  // Revoke after the preliminary auth check but before the write transaction.
+  const route=require('../server/online.mjs').onlineRoutes(db,adminKey)
+  let received=false
+  await assert.rejects(route({
+    method:'POST',url:'/api/ledger',headers:{authorization:'Bearer '+fresh.token}
+  },async()=>{
+    received=true
+    assert.equal((await admin('access',{id,enabled:false})).status,200)
+    return {...transfer,revision:9}
+  }),{status:401})
+  assert.equal(received,true)
   await admin('access',{id,enabled:true})
   await assert.rejects(fresh.getImage(file),{status:401})
   await assert.rejects(fresh.submit(9,transfer),{status:401})
@@ -222,7 +246,30 @@ test('企业服务独立认证、原子记账、余额、并发拒绝、原图�
   const withFile=await b.submit(12,await commandFor(withProof,booked.row,async()=>proof.bytes))
   assert.equal(await b.getImage(withFile.row.pays[0].files[0]),proof.bytes)
   assert.deepEqual(withFile.balances,booked.balances)
+  const concurrent=structuredClone(removed)
+  concurrent.names.push('模拟丙')
+  concurrent.profiles.push({type:'公司',stock:true})
+  concurrent.links.push([])
+  const initial=expanded.concat(0)
+  await submit(13,concurrent,initial)
+  const deleting=structuredClone(concurrent)
+  deleting.names[3]=deleting.profiles[3]=null
+  const referencing={...transfer,b:3}
+  const otherTab=api.session(b.token)
+  await otherTab.summary()
+  const competing=await Promise.allSettled([submit(14,deleting,initial),otherTab.submit(14,referencing)])
+  assert.equal(competing.filter(r=>r.status==='fulfilled').length,1)
+  assert.equal(competing.find(r=>r.status==='rejected').reason.status,409)
+  const current=await b.read()
+  const deleted=current.directory.names[3]===null
+  assert.equal(current.rows.some(r=>r.b===3),!deleted)
+  await assert.rejects(deleted?b.submit(15,referencing):submit(15,deleting,initial),{status:422})
   await db.rows("UPDATE sessions SET expires=now()-interval '1 minute'")
-  await assert.rejects(b.submit(13,transfer),{status:401})
-  assert.equal((await db.rows('SELECT revision FROM company_book'))[0].revision,13)
+  await assert.rejects(b.submit(15,transfer),{status:401})
+  assert.equal((await db.rows('SELECT revision FROM company_book'))[0].revision,15)
+  if(driver==='prisma'){
+    const logged=await db.rows('SELECT revision FROM operation_receipts ORDER BY revision')
+    assert.deepEqual(logged.map(r=>r.revision),Array.from({length:15},(_,i)=>i+1))
+  }
 })
+}

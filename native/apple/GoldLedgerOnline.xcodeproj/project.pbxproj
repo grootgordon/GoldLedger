@@ -1,0 +1,463 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		55DB98DDBA743B12156367C9 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 806644A069BA08F41401D0DE /* API.swift */; };
+		F52F47BFC8ADA1CD2E9DC929 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56872E2BEC1CA9530A0C7A39 /* Account.swift */; };
+		3CE92AAC83AF43FB1BE073FA /* Workflow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7A90E3492D46669E987778 /* Workflow.swift */; };
+		8EAA06F1CEA1F2E74D4CE263 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = A75CC38B10045C6C4D0470E1 /* App.swift */; };
+		7BD9E96CA9EA9E99FBA8FA73 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16312EA915EEB69618502433 /* Appearance.swift */; };
+		610252B089425CF8F65EDEE7 /* Changes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2ACF47FBCD9E10D6DCCF6EA /* Changes.swift */; };
+		AC2A215334016487979B2523 /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 442055ABA23F57E2DB7B7961 /* Commands.swift */; };
+		3DD9259188EBB765D66C8322 /* Detail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F76CBD4679BCCB906CF833C8 /* Detail.swift */; };
+		EA2030B36F25FBE3D870D254 /* DirectoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29957B6218656AA704A20F1A /* DirectoryViews.swift */; };
+		16995FE117CA2CB7938E07FA /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6E09A3D11D02D71A453CA9 /* Editor.swift */; };
+		250F1CD74FEE5B1C20E58848 /* EntryForms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F2B9D06F64544D58694EA14 /* EntryForms.swift */; };
+		9296EF50234189E22CA15081 /* Fields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 299E8127A0D7312BF976E56F /* Fields.swift */; };
+		5948F29B22243A189484423B /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99CCF28E98C075C33E94ABA5 /* Home.swift */; };
+		3A550C5B99E94A64388974BF /* IOSPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9B6DEA0ADC4A067E289F3A /* IOSPickers.swift */; };
+		2B6E728121EFD78B8D330579 /* Journal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 745E4B773614E1A8B1D0F46C /* Journal.swift */; };
+		1A6E3E73E0C52CAF7376DEF9 /* LedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CFB7ABD61AC0EE715B52C7 /* LedgerStore.swift */; };
+		20D52B778728DB04DB123D31 /* LoginScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07FD886CAA14978D52AEFC39 /* LoginScreen.swift */; };
+		AF8E18D74FCC68F74FAE9573 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D5DB4ACCC20EA868B0D2C3 /* Models.swift */; };
+		4DB85584EE3DCC48657254C3 /* Navigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634E461690303E43B75D2554 /* Navigation.swift */; };
+		4715A0338B76818FCC1BB276 /* Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F029187E903C9D97A08448B /* Photos.swift */; };
+		A98CEA3345277CCA1DF679AC /* ReportScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56624A83EEAC4C342E571619 /* ReportScreen.swift */; };
+		477AD397792A9F22AF28000F /* Reports.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9D1A7C45112DCE1AA885AA /* Reports.swift */; };
+		90EC757EFA63DDEB9831948D /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06D1400240426D76CC7FFF6A /* Session.swift */; };
+		7FE9CA4D4BE633338F6CF982 /* Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F54A0409C80E8983236EDC02 /* Transport.swift */; };
+		01886C8590C6801FAAE73FEE /* Values.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA557C90CE7D6C21B68333F3 /* Values.swift */; };
+		D38B77091479F6FED795781C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5DACD0DE39DED4A8E1D103E0 /* Assets.xcassets */; };
+		8A06F2C1981CC876F687BE47 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A342563A80EFE939909A0B40 /* PrivacyInfo.xcprivacy */; };
+		D7428D00C3AE46762F7DD2E4 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = FE709CE8C320897D2DC9229E /* LICENSE */; };
+		E48EEEC0527F819E27B2A4D9 /* LoginTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5210BD665892545FF5A4F62E /* LoginTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C7F02B7E1512BC445ABDDE0A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 08E267EB11E70E7075F86F7E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0FF0AE20417E03B57C483CB7;
+			remoteInfo = GoldLedgerOnline;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		806644A069BA08F41401D0DE /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/API.swift"; sourceTree = SOURCE_ROOT; };
+		56872E2BEC1CA9530A0C7A39 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Account.swift"; sourceTree = SOURCE_ROOT; };
+		DB7A90E3492D46669E987778 /* Workflow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Workflow.swift"; sourceTree = SOURCE_ROOT; };
+		A75CC38B10045C6C4D0470E1 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App.swift"; sourceTree = SOURCE_ROOT; };
+		16312EA915EEB69618502433 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Appearance.swift"; sourceTree = SOURCE_ROOT; };
+		F2ACF47FBCD9E10D6DCCF6EA /* Changes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Changes.swift"; sourceTree = SOURCE_ROOT; };
+		442055ABA23F57E2DB7B7961 /* Commands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Commands.swift"; sourceTree = SOURCE_ROOT; };
+		F76CBD4679BCCB906CF833C8 /* Detail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Detail.swift"; sourceTree = SOURCE_ROOT; };
+		29957B6218656AA704A20F1A /* DirectoryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/DirectoryViews.swift"; sourceTree = SOURCE_ROOT; };
+		2E6E09A3D11D02D71A453CA9 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Editor.swift"; sourceTree = SOURCE_ROOT; };
+		1F2B9D06F64544D58694EA14 /* EntryForms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/EntryForms.swift"; sourceTree = SOURCE_ROOT; };
+		299E8127A0D7312BF976E56F /* Fields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Fields.swift"; sourceTree = SOURCE_ROOT; };
+		99CCF28E98C075C33E94ABA5 /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Home.swift"; sourceTree = SOURCE_ROOT; };
+		8E9B6DEA0ADC4A067E289F3A /* IOSPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/IOSPickers.swift"; sourceTree = SOURCE_ROOT; };
+		745E4B773614E1A8B1D0F46C /* Journal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Journal.swift"; sourceTree = SOURCE_ROOT; };
+		B8CFB7ABD61AC0EE715B52C7 /* LedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/LedgerStore.swift"; sourceTree = SOURCE_ROOT; };
+		07FD886CAA14978D52AEFC39 /* LoginScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/LoginScreen.swift"; sourceTree = SOURCE_ROOT; };
+		D9D5DB4ACCC20EA868B0D2C3 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Models.swift"; sourceTree = SOURCE_ROOT; };
+		634E461690303E43B75D2554 /* Navigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Navigation.swift"; sourceTree = SOURCE_ROOT; };
+		1F029187E903C9D97A08448B /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Photos.swift"; sourceTree = SOURCE_ROOT; };
+		56624A83EEAC4C342E571619 /* ReportScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/ReportScreen.swift"; sourceTree = SOURCE_ROOT; };
+		EB9D1A7C45112DCE1AA885AA /* Reports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Reports.swift"; sourceTree = SOURCE_ROOT; };
+		06D1400240426D76CC7FFF6A /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Session.swift"; sourceTree = SOURCE_ROOT; };
+		F54A0409C80E8983236EDC02 /* Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Transport.swift"; sourceTree = SOURCE_ROOT; };
+		EA557C90CE7D6C21B68333F3 /* Values.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Values.swift"; sourceTree = SOURCE_ROOT; };
+		5DACD0DE39DED4A8E1D103E0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "../../ios/App/App/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		A342563A80EFE939909A0B40 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "Resources/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
+		FE709CE8C320897D2DC9229E /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = "../../LICENSE"; sourceTree = SOURCE_ROOT; };
+		5210BD665892545FF5A4F62E /* LoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Tests/UITests/LoginTests.swift"; sourceTree = SOURCE_ROOT; };
+		BC4355CAD5223CDC37B81B22 /* iOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Resources/iOS.plist"; sourceTree = SOURCE_ROOT; };
+		7480E9052ECD22A96C89630E /* GoldLedgerOnline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoldLedgerOnline.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D613F1CFDDFDB43FDECCBDF /* GoldLedgerOnlineUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GoldLedgerOnlineUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		196EC926DB9CC4E70309B6FC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9CC146D6AAFDF14581DA39A6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		45D368D988525D3CF3A45B61 = {
+			isa = PBXGroup;
+			children = (
+				E7B3DDA50516DA5C27BDA3DE /* Sources */,
+				FC5EEB556980156EB462467E /* Resources */,
+				0004C07478F6C455F6BFA318 /* UITests */,
+				B88F7A16E24A9D379ED93792 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E7B3DDA50516DA5C27BDA3DE /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				806644A069BA08F41401D0DE /* API.swift */,
+				56872E2BEC1CA9530A0C7A39 /* Account.swift */,
+				DB7A90E3492D46669E987778 /* Workflow.swift */,
+				A75CC38B10045C6C4D0470E1 /* App.swift */,
+				16312EA915EEB69618502433 /* Appearance.swift */,
+				F2ACF47FBCD9E10D6DCCF6EA /* Changes.swift */,
+				442055ABA23F57E2DB7B7961 /* Commands.swift */,
+				F76CBD4679BCCB906CF833C8 /* Detail.swift */,
+				29957B6218656AA704A20F1A /* DirectoryViews.swift */,
+				2E6E09A3D11D02D71A453CA9 /* Editor.swift */,
+				1F2B9D06F64544D58694EA14 /* EntryForms.swift */,
+				299E8127A0D7312BF976E56F /* Fields.swift */,
+				99CCF28E98C075C33E94ABA5 /* Home.swift */,
+				8E9B6DEA0ADC4A067E289F3A /* IOSPickers.swift */,
+				745E4B773614E1A8B1D0F46C /* Journal.swift */,
+				B8CFB7ABD61AC0EE715B52C7 /* LedgerStore.swift */,
+				07FD886CAA14978D52AEFC39 /* LoginScreen.swift */,
+				D9D5DB4ACCC20EA868B0D2C3 /* Models.swift */,
+				634E461690303E43B75D2554 /* Navigation.swift */,
+				1F029187E903C9D97A08448B /* Photos.swift */,
+				56624A83EEAC4C342E571619 /* ReportScreen.swift */,
+				EB9D1A7C45112DCE1AA885AA /* Reports.swift */,
+				06D1400240426D76CC7FFF6A /* Session.swift */,
+				F54A0409C80E8983236EDC02 /* Transport.swift */,
+				EA557C90CE7D6C21B68333F3 /* Values.swift */,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		FC5EEB556980156EB462467E /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5DACD0DE39DED4A8E1D103E0 /* Assets.xcassets */,
+				A342563A80EFE939909A0B40 /* PrivacyInfo.xcprivacy */,
+				FE709CE8C320897D2DC9229E /* LICENSE */,
+				BC4355CAD5223CDC37B81B22 /* iOS.plist */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		0004C07478F6C455F6BFA318 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				5210BD665892545FF5A4F62E /* LoginTests.swift */,
+			);
+			name = UITests;
+			sourceTree = "<group>";
+		};
+		B88F7A16E24A9D379ED93792 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7480E9052ECD22A96C89630E /* GoldLedgerOnline.app */,
+				0D613F1CFDDFDB43FDECCBDF /* GoldLedgerOnlineUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0FF0AE20417E03B57C483CB7 /* GoldLedgerOnline */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 689DC7E1AD260C30D0E89A9F /* Build configuration list for PBXNativeTarget "GoldLedgerOnline" */;
+			buildPhases = (
+				E25A083DED329EF85EB2BADC /* Sources */,
+				196EC926DB9CC4E70309B6FC /* Frameworks */,
+				B8B9F366846F9CB7C2839C2F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GoldLedgerOnline;
+			productName = GoldLedgerOnline;
+			productReference = 7480E9052ECD22A96C89630E /* GoldLedgerOnline.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FD011E89D3F5E446D7ADD693 /* GoldLedgerOnlineUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2154C658B544FEC6FE90EB97 /* Build configuration list for PBXNativeTarget "GoldLedgerOnlineUITests" */;
+			buildPhases = (
+				464448B46F43216001EFDB74 /* Sources */,
+				9CC146D6AAFDF14581DA39A6 /* Frameworks */,
+				9BBFFB032E30A2288B5AF79D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				29B055A893B1EA6E0E96E279 /* PBXTargetDependency */,
+			);
+			name = GoldLedgerOnlineUITests;
+			productName = GoldLedgerOnlineUITests;
+			productReference = 0D613F1CFDDFDB43FDECCBDF /* GoldLedgerOnlineUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		08E267EB11E70E7075F86F7E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1430;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = { 0FF0AE20417E03B57C483CB7 = { CreatedOnToolsVersion = 14.3; }; FD011E89D3F5E446D7ADD693 = { CreatedOnToolsVersion = 14.3; TestTargetID = 0FF0AE20417E03B57C483CB7; }; };
+			};
+			buildConfigurationList = FB2CB1B179E8EE692F3ADD4E /* Build configuration list for PBXProject "GoldLedgerOnline" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = 45D368D988525D3CF3A45B61;
+			productRefGroup = B88F7A16E24A9D379ED93792 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0FF0AE20417E03B57C483CB7 /* GoldLedgerOnline */,
+				FD011E89D3F5E446D7ADD693 /* GoldLedgerOnlineUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B8B9F366846F9CB7C2839C2F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D38B77091479F6FED795781C /* Assets.xcassets in Resources */,
+				8A06F2C1981CC876F687BE47 /* PrivacyInfo.xcprivacy in Resources */,
+				D7428D00C3AE46762F7DD2E4 /* LICENSE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9BBFFB032E30A2288B5AF79D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E25A083DED329EF85EB2BADC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				55DB98DDBA743B12156367C9 /* API.swift in Sources */,
+				F52F47BFC8ADA1CD2E9DC929 /* Account.swift in Sources */,
+				3CE92AAC83AF43FB1BE073FA /* Workflow.swift in Sources */,
+				8EAA06F1CEA1F2E74D4CE263 /* App.swift in Sources */,
+				7BD9E96CA9EA9E99FBA8FA73 /* Appearance.swift in Sources */,
+				610252B089425CF8F65EDEE7 /* Changes.swift in Sources */,
+				AC2A215334016487979B2523 /* Commands.swift in Sources */,
+				3DD9259188EBB765D66C8322 /* Detail.swift in Sources */,
+				EA2030B36F25FBE3D870D254 /* DirectoryViews.swift in Sources */,
+				16995FE117CA2CB7938E07FA /* Editor.swift in Sources */,
+				250F1CD74FEE5B1C20E58848 /* EntryForms.swift in Sources */,
+				9296EF50234189E22CA15081 /* Fields.swift in Sources */,
+				5948F29B22243A189484423B /* Home.swift in Sources */,
+				3A550C5B99E94A64388974BF /* IOSPickers.swift in Sources */,
+				2B6E728121EFD78B8D330579 /* Journal.swift in Sources */,
+				1A6E3E73E0C52CAF7376DEF9 /* LedgerStore.swift in Sources */,
+				20D52B778728DB04DB123D31 /* LoginScreen.swift in Sources */,
+				AF8E18D74FCC68F74FAE9573 /* Models.swift in Sources */,
+				4DB85584EE3DCC48657254C3 /* Navigation.swift in Sources */,
+				4715A0338B76818FCC1BB276 /* Photos.swift in Sources */,
+				A98CEA3345277CCA1DF679AC /* ReportScreen.swift in Sources */,
+				477AD397792A9F22AF28000F /* Reports.swift in Sources */,
+				90EC757EFA63DDEB9831948D /* Session.swift in Sources */,
+				7FE9CA4D4BE633338F6CF982 /* Transport.swift in Sources */,
+				01886C8590C6801FAAE73FEE /* Values.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		464448B46F43216001EFDB74 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E48EEEC0527F819E27B2A4D9 /* LoginTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		29B055A893B1EA6E0E96E279 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0FF0AE20417E03B57C483CB7 /* GoldLedgerOnline */;
+			targetProxy = C7F02B7E1512BC445ABDDE0A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		D7BDA20E2F96E0460CA33460 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEAD_CODE_STRIPPING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E431262A1F3047C7481CB3E0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				GOLD_SERVICE_ORIGIN = "";
+				INFOPLIST_FILE = Resources/iOS.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.goldledger.online.native.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4AA9D2CC60034642769C302C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.goldledger.online.native.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = GoldLedgerOnline;
+			};
+			name = Debug;
+		};
+		1847370F4C7370BAFB05E674 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEAD_CODE_STRIPPING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		8E60D92008C06482FCD58A40 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				GOLD_SERVICE_ORIGIN = "";
+				INFOPLIST_FILE = Resources/iOS.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.goldledger.online.native.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		04BA716753975E0D13CF9859 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.goldledger.online.native.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = GoldLedgerOnline;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FB2CB1B179E8EE692F3ADD4E /* Build configuration list for PBXProject "GoldLedgerOnline" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D7BDA20E2F96E0460CA33460 /* Debug */,
+				1847370F4C7370BAFB05E674 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		689DC7E1AD260C30D0E89A9F /* Build configuration list for PBXNativeTarget "GoldLedgerOnline" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E431262A1F3047C7481CB3E0 /* Debug */,
+				8E60D92008C06482FCD58A40 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2154C658B544FEC6FE90EB97 /* Build configuration list for PBXNativeTarget "GoldLedgerOnlineUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AA9D2CC60034642769C302C /* Debug */,
+				04BA716753975E0D13CF9859 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 08E267EB11E70E7075F86F7E /* Project object */;
+}

@@ -1,4 +1,5 @@
-import {onlineRoutes} from './online.mjs'
+import {execute} from './ledger.mjs'
+import {onlineHandler,receive,json} from './http/application.mts'
 import {sqliteDatabase} from './database.mjs'
 import {createServer} from 'node:http'
 import {createHash,timingSafeEqual,randomBytes} from 'node:crypto'
@@ -9,21 +10,7 @@ const hash=s=>createHash('sha256').update(s).digest()
 const invalid=status=>{throw Object.assign(Error('request rejected'),{status})}
 const asset=/^\/(?:index\.html|touch\.png|(?:native|journal-export|book14|overview|parties|date-picker|native-menu|views15|card-order|tags15|entry14|transfer|ledger14)\.js|licenses\/(?:AGPL-3.0-only|pinyin-pro|fflate)\.txt)$/
 const consoleAsset=/^\/(?:admin\.html|admin\.js)$/
-async function receive(req,max){
-  if(Number(req.headers['content-length'])>max)invalid(413)
-  let length=0
-  const chunks=[]
-  for await(const chunk of req){
-    length+=chunk.length
-    if(length>max)invalid(413)
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks)
-}
-async function json(req,max=4096){
-  const body=await receive(req,max)
-  try{return JSON.parse(body)}catch{invalid(400)}
-}
+const rootURL=new URL('../',import.meta.url)
 function settings(input){
   const {notice,quote}=input||{}
   if(typeof notice!=='string'||notice.length>160)invalid(400)
@@ -35,10 +22,10 @@ function settings(input){
   }
   return {notice,quote:null}
 }
-export function ledgerServer({path,adminKey,database}){
+function buildHandler({path,adminKey,database}){
   if(adminKey&&!/^[A-Za-z0-9_-]{32,128}$/.test(adminKey))throw Error('请使用 32 至 128 位随机管理密钥')
   const db=database||sqliteDatabase(path)
-  const online=db.online&&!db.legacy?onlineRoutes(db,adminKey):null
+  const online=db.online&&!db.legacy?onlineHandler(db,adminKey,execute,rootURL,false):null
   async function newAccount(rows,token){
     if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))invalid(400)
     const [user]=await rows('INSERT INTO users(auth,joined) VALUES(?,?) ON CONFLICT(auth) DO NOTHING RETURNING id',hash(token),new Date().toISOString())
@@ -82,6 +69,9 @@ export function ledgerServer({path,adminKey,database}){
       res.setHeader('Access-Control-Allow-Methods','GET, POST')
       if(method==='OPTIONS'){res.writeHead(204);return res.end()}
     }
+    if(online&&(method!=='GET'||url.startsWith('/api/')||db.facts||url==='/admin'||url==='/admin.css'||consoleAsset.test(url))){
+      return online(req,res)
+    }
     function reply(value){
       res.setHeader('Content-Type','application/json')
       res.end(JSON.stringify(value))
@@ -90,11 +80,10 @@ export function ledgerServer({path,adminKey,database}){
       const file=url==='/'?'/index.html':url==='/admin'?'/admin.html':url
       if(!asset.test(file)&&!consoleAsset.test(file)&&(online||file!=='/cloud.mjs'))invalid(404)
       const root=consoleAsset.test(file)?'.':file==='/cloud.mjs'?'../src':online?'../dist/web':'../www'
-      const bytes=await readFile(new URL(root+(online&&consoleAsset.test(file)?file.replace('admin','operators'):file),import.meta.url))
+      const bytes=await readFile(new URL(root+file,import.meta.url))
       res.setHeader('Content-Type',file==='/touch.png'?'image/png':(file.endsWith('html')?'text/html':file.endsWith('js')?'text/javascript':'text/plain')+'; charset=utf-8')
       return res.end(bytes)
     }
-    if(online)return reply(await online(req,max=>json(req,max)))
     if(method==='GET'&&url==='/api/config')return reply({...await getConfig(),backups:!!adminKey,online:!!adminKey&&!!db.online})
     const auth=req.headers.authorization
     if(!adminKey||!auth?.startsWith('Bearer '))invalid(401)
@@ -188,6 +177,15 @@ export function ledgerServer({path,adminKey,database}){
     }
     invalid(404)
   }
+  return {db,handle}
+}
+
+export function productionHandler({database,adminKey}){
+  return onlineHandler(database,adminKey,execute,rootURL,true)
+}
+
+export function ledgerServer(options){
+  const {db,handle}=buildHandler(options)
   const server=createServer((req,res)=>handle(req,res).catch(e=>{
     if(!res.headersSent)res.writeHead(e.status||500)
     res.end()

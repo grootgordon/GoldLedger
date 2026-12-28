@@ -1,0 +1,69 @@
+groups:
+  - name: goldledger
+    rules:
+      - alert: GoldLedgerUnavailable
+        expr: up{job="goldledger"} == 0 or goldledger_ready{job="goldledger"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 服务未就绪，请检查数据库、反代和监控凭据
+      - alert: GoldLedgerErrors
+        expr: sum(increase(goldledger_http_requests_total{job="goldledger",status=~"5xx|aborted",route!="health"}[5m])) >= 2
+        labels:
+          severity: warning
+        annotations:
+          summary: 连续发生服务异常或连接中断，请先核对提交结果
+      - alert: GoldLedgerWriteLatency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(goldledger_http_request_duration_seconds_bucket{job="goldledger",route="write"}[5m])
+          )) > 0.8
+          and sum(increase(goldledger_http_requests_total{job="goldledger",route="write"}[5m])) >= 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 保存响应偏慢，请检查锁竞争、凭证处理和连接池
+      - alert: GoldLedgerDatabasePressure
+        expr: |
+          goldledger_database_lock_waiting{job="goldledger"} > 0
+          or goldledger_pool_waiting{job="goldledger"} > 0
+          or goldledger_database_slow_active{job="goldledger"} > 0
+          or increase(goldledger_pool_errors_total{job="goldledger"}[2m]) > 0
+        for: 45s
+        labels:
+          severity: warning
+        annotations:
+          summary: 数据库等待或连接错误持续，请检查长事务与连接预算
+      - alert: GoldLedgerCapacity
+        expr: |
+          goldledger_memory_rss_bytes{job="goldledger"} > 1258291200
+          or goldledger_event_loop_delay_p99_seconds{job="goldledger"} > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 进程资源紧张，请检查大图、批量导出和并发
+      - alert: GoldLedgerDiskPressure
+        expr: |
+          min(node_filesystem_avail_bytes{job="ledger-host",fstype=~"ext4|xfs|btrfs|zfs"}
+            / node_filesystem_size_bytes{job="ledger-host",fstype=~"ext4|xfs|btrfs|zfs"}) < 0.15
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 数据卷空间不足，请保留副本并安排扩容
+      - alert: GoldLedgerBackupMissing
+        expr: |
+          up{job="ledger-host"} == 0
+          or absent(goldledger_backup_snapshot_timestamp_seconds{job="ledger-host"})
+          or goldledger_backup_check_failed{job="ledger-host"} > 0
+          or goldledger_backup_job_failed{job="ledger-host"} > 0
+          or time() - goldledger_backup_snapshot_timestamp_seconds{job="ledger-host"} > 900
+          or time() - goldledger_backup_snapshot_timestamp_seconds{job="ledger-host"} < -60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 备份失败、超期或不可核验，请确认最近可恢复时间

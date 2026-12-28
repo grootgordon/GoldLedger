@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>GoldLedger.Desktop</RootNamespace>
+    <AssemblyName>GoldLedger.Native</AssemblyName>
+    <ApplicationIcon Condition="Exists('obj/GoldLedger.ico')">obj/GoldLedger.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GoldLedger.UiChecks" />
+    <AssemblyMetadata Include="GoldLedgerOrigin" Value="$(GoldLedgerOrigin)" Condition="'$(GoldLedgerOrigin)' != ''" />
+    <ProjectReference Include="../Core/GoldLedger.Core.csproj" />
+    <Resource Include="../../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" Link="Logo.png" />
+  </ItemGroup>
+</Project>

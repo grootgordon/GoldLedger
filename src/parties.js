@@ -187,7 +187,7 @@ function linkLegacyForm(i){
     '<label class="accept full"><input required type="checkbox">我已核对双方身份，确认关联。</label>',async()=>{
       const target=num('linkTarget')
       if(!canLinkLegacy(i)||!targets.includes(target))return fail('请核对关联档案。')
-      const next=structuredClone(directory)
+      const next=copyStored(directory)
       next.legacyBuyers[next.legacyBuyers.indexOf(i)]=target
       next.names[i]=null;next.profiles[i]=null;next.links[i]=[]
       if(await storeDirectory(next,'关联旧客户 '+acc[i]+' → '+acc[target])){render();partyDetail(target)}
@@ -199,7 +199,7 @@ function partyError(name,i){
   return ''
 }
 async function storeParty(name,type,stock=false,i=-1){
-  const next=structuredClone(directory),fresh=i===-1
+  const next=copyStored(directory),fresh=i===-1
   if(fresh){i=next.names.length;next.links.push([])}
   next.names[i]=name
   next.profiles[i]={type,stock:stock||isStock(i)}
@@ -224,7 +224,7 @@ function confirmPartyStatus(i){
 }
 async function toggleParty(i){
   if(!isParty(i)||writing)return
-  const next=structuredClone(directory),archive=activeParty(i)
+  const next=copyStored(directory),archive=activeParty(i)
   if(archive)next.archived.push(i)
   else next.archived=next.archived.filter(id=>id!==i)
   if(await storeDirectory(next,(archive?'停用':'恢复')+'往来方 '+acc[i])){render();partyDetail(i)}

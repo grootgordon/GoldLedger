@@ -12,12 +12,43 @@
   "ios": "npm run sync && cap open ios",
   "privacy": "node scripts/privacy.mjs",
   "start": "npm run build && node server/main.mjs",
-  "online": "npm run build && node server/main.mjs --online",
+  "online": "npm run build && npm run build:server && node server/main.mjs --online",
   "desktop": "bash scripts/desktop.sh",
-  "android:online": "bash scripts/mobile-online.sh android",
-  "ios:online": "bash scripts/mobile-online.sh ios",
-  "test:postgres": "GOLD_PG_TEST=1 node --test tests/online.test.cjs",
-  "package:online": "npm run build && node scripts/package-online.mjs"
+  "android:online": "node scripts/native-review.mjs android",
+  "android:online:debug": "bash native/android/build.sh debug",
+  "ios:online": "bash native/apple/build.sh ios-project",
+  "ios:online:check": "bash native/apple/build.sh ios-ui",
+  "macos:online": "node scripts/native-review.mjs apple",
+  "windows:online": "node scripts/native-review.mjs windows",
+  "test:postgres": "npm run build:server && GOLD_PG_TEST=1 node --test --test-concurrency=2 tests/online.test.cjs tests/prisma.test.cjs tests/next.test.cjs tests/access.test.cjs tests/queries.test.cjs tests/proofs.test.cjs tests/reconcile.test.cjs tests/posting.test.cjs tests/workflow.test.cjs",
+  "package:online": "npm run build && npm run build:server && node scripts/package-online.mjs",
+  "test:package": "node --test tests/package.cjs",
+  "package:rc": "npm run package:online && node scripts/release-online.mjs",
+  "build:server": "prisma validate && prisma generate && tsc -p tsconfig.server.json",
+  "online:prisma": "npm run build && npm run build:server && node server/main.mjs --online --prisma",
+  "db:deploy": "node dist/server/db/deploy.js",
+  "db:isolate": "node dist/server/db/isolate.js",
+  "db:runtime": "node dist/server/db/runtime.js",
+  "db:audit": "node dist/server/db/audit.js",
+  "test:cluster": "npm run build && npm run build:server && node --test --test-concurrency=1 tests/runtime.cjs tests/production.cjs",
+  "test:browser": "npm run build && npm run build:server && GOLD_PG_TEST=1 node --test tests/enterprise-ui.cjs",
+  "start:production": "node server/main.mjs --production --online --prisma",
+  "test:sync": "npm run build:server && GOLD_PG_TEST=1 node --test tests/sync.cjs",
+  "test:edge": "npm run build && npm run build:server && node --test tests/edge.cjs",
+  "test:restore": "npm run build:server && node --test --test-concurrency=1 tests/archives.cjs tests/vault.cjs",
+  "test:compose": "bash tests/compose.sh",
+  "test:alerts": "promtool check rules deploy/alerts.yml && promtool test rules tests/alerts.yml",
+  "test:concurrent": "npm run build && npm run build:server && node --test tests/concurrent.cjs",
+  "test:workflow-soak": "npm run build && npm run build:server && node tests/workflow-soak.cjs",
+  "test:load": "npm run build && npm run build:server && node tests/load.cjs",
+  "test:network": "npm run build && npm run build:server && node tests/network.cjs",
+  "test:browser-volume": "npm run build && npm run build:server && node tests/browser-volume.cjs",
+  "test:recovery-volume": "npm run build && npm run build:server && node tests/recovery-volume.cjs",
+  "test:upload-volume": "npm run build && npm run build:server && node tests/upload-volume.cjs",
+  "db:archive-role": "node dist/server/ops/pgcopy.mjs grant",
+  "vault": "node server/ops/vault.mts",
+  "site": "node deploy/site.mjs",
+  "backup": "node deploy/backup.mjs"
  },
  "dependencies": {
   "@capacitor-community/sqlite": "8.0.0",
@@ -27,14 +58,31 @@
   "@capacitor/filesystem": "8.1.7",
   "@capacitor/ios": "8.7.2",
   "@capacitor/share": "8.0.4",
-  "fflate": "0.8.2",
+  "@prisma/adapter-pg": "7.10.1",
+  "@prisma/client": "7.10.1",
+  "fflate": "0.8.4",
   "pg": "8.23.1",
-  "pinyin-pro": "3.29.5"
+  "pinyin-pro": "3.29.5",
+  "sharp": "0.35.6"
  },
  "devDependencies": {
   "@capacitor/cli": "8.7.2",
   "@resvg/resvg-js": "2.6.2",
+  "@types/node": "24.19.5",
+  "@types/pg": "8.23.1",
   "esbuild": "0.25.12",
-  "jsdom": "26.1.0"
+  "jsdom": "31.3.0",
+  "playwright-core": "1.66.1",
+  "prisma": "7.10.1",
+  "typescript": "5.9.3",
+  "ws": "8.23.4"
+ },
+ "overrides": {
+  "@prisma/config@7.10.1": {
+   "effect": "3.22.6"
+  },
+  "prisma@7.10.1": {
+   "mysql2": "3.27.0"
+  }
  }
 }

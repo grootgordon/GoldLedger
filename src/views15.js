@@ -48,6 +48,7 @@ function subject(r){
 }
 function render(){
   backupNotice()
+  if(online&&overview)return renderOverview()
   const home=account===-1
   $('realMode').setAttribute('aria-pressed',String(local));$('demoMode').setAttribute('aria-pressed',String(!local))
   $('backup').hidden=!local
@@ -60,7 +61,7 @@ function render(){
   const pending=remindEvidence&&data.filter(r=>r.d<=date&&missing(r)&&(home||r.b===account||r.t===1&&r.a===account)).length
   const wave=Array.from({length:26},(_,i)=>'<path d="M0 '+(235+i*2)+' C220 '+(240-i*10)+' 360 '+(50+i*8)+' 690 '+(i*4-60)+'"/>').join('')
   const topLine='<button class="showeye" aria-label="'+(masked?'显示数字':'隐藏数字')+'" onclick="masked=!masked;render()">'+icon(masked?'blind':'eye')+'</button>'
-  const asof='<label class="asof"><span>截至 '+esc(date.replaceAll('-','.'))+'</span>'+icon('next')+'<input type="date" aria-label="截止日期" min="2000-01-01" max="'+currentDay()+'" value="'+date+'" onclick="try{this.showPicker()}catch{}"></label>'
+  const asof='<label class="asof"><span>截至 '+esc(date.replace(/-/g,'.'))+'</span>'+icon('next')+'<input type="date" aria-label="截止日期" min="2000-01-01" max="'+currentDay()+'" value="'+date+'" onclick="try{this.showPicker()}catch{}"></label>'
   const back='<div class="bar backrow">'+btn('返回总览','showAccount(-1)','compact')+'<div class="sub">'+(online?'联网账本':local?'本机账本':'示例账本')+' · 本卡明细</div></div>'
   const bg='<svg aria-hidden="true" class="waves" viewBox="0 0 680 210" preserveAspectRatio="none" fill="none" stroke="#e7c17b" stroke-opacity=".28" stroke-width=".8">'+wave+'</svg>'
   const heading=home?'全账净结存':displayName(account)
@@ -173,7 +174,8 @@ function rowTitle(r){
   return r.t===4?'兑换 · '+esc(r.note||'换首饰'):kinds[r.t]
 }
 const signed=n=>masked?'••••':(n>0?'+':'')+g(n)
-function list(){
+function list(visible=100){
+  if(!Number.isInteger(visible))visible=100
   const home=account<0,term=$('q').value.trim().toLowerCase()
   $('history').hidden=home&&!data.length&&!vendorIds().length
   $('listname').textContent=home?'全账流水':'本卡流水'
@@ -196,12 +198,14 @@ function list(){
     $('rows').innerHTML='<div class="none"><h3>'+(online?'联网':'本机')+'账本暂无流水</h3>'+first+'</div>';return
   }
   const header='<div class="entry head"><span>业务日期</span><span>往来方 / 单号</span><span class="right">重量（克）</span><span class="center">业务</span><span class="right">凭证</span><span></span></div>'
-  $('rows').innerHTML=header+arr.reverse().map(([r,after])=>{
+  const shown=online?arr.reverse().slice(0,visible):arr.reverse()
+  $('rows').innerHTML=header+shown.map(([r,after])=>{
     const w=home?(r.t===1?0:r.t>=3?-r.w:r.w):diff(r,account)
     const kind=r.t===1&&!home?(r.b===account?'转入':'转出'):kinds[r.t]
     const value=r.voided||!w?grams(r.w):signed(w)
     return '<button class="entry '+(r.voided?'bad':'')+'" onclick="detail('+r.i+')"><span>'+r.d+'<small class="mobile"> · '+kind+'</small></span><span><b>'+rowTitle(r)+'</b>'+purchaseInfo(r)+'<small>'+r.id+'</small></span><span class="num '+(w>0?'positive':w<0?'neg':'gray')+'">'+value+(!home&&!r.voided?'<small class="after">结存 '+grams(after)+'</small>':'')+'</span><span class="center desktop"><span class="tag">'+kind+'</span></span><span class="right">'+mark(r)+'</span><span class="desktop gray">'+icon('next')+'</span></button>'
   }).join('')+(!arr.length?'<div class="none">'+(filter==='待补凭证'&&!term?'当前范围没有待补凭证':'当前范围没有匹配的流水')+'<br>'+btn('清除流水筛选','allRows()','plain')+'</div>':'')
+  if(shown.length<arr.length)$('rows').insertAdjacentHTML('beforeend',btn('显示更多流水','list('+(visible+100)+')','action'))
 }
 function guide(){
   pop('使用说明','<div class="summary"><h3>买卖看往来方，库存看存料卡</h3>每家公司或个人建一次档案，就能向对方买料、卖料。身份类型可后补。</div>'+

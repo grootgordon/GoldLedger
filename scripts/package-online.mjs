@@ -1,28 +1,40 @@
-// Package from a reviewed source allowlist. Never include private/, tool caches,
-// platform build trees or the local signing configuration.
 import {execFileSync} from 'node:child_process'
-import {existsSync,readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs'
-import {zipSync} from 'fflate'
-import {createHash} from 'node:crypto'
-const tracked=(...paths)=>execFileSync('git',['ls-files','-z','--',...paths],{encoding:'utf8'}).split('\0').filter(Boolean)
-const read=paths=>Object.fromEntries(paths.map(path=>[path,readFileSync(path)]))
-const common=read(['package.json','package-lock.json','LICENSE','PRIVACY.md','docs/online.md',
-  'scripts/build.mjs','scripts/mobile-online.sh','capacitor.config.json',...tracked('licenses','src'),
-  'src/online-store.mjs','src/connected.mjs','src/connection.js','src/remote.mjs','src/platform.mjs'])
-const archive=(name,files)=>{
-  const entries=Object.fromEntries(Object.entries(files).map(([path,bytes])=>['GoldLedger/'+path,bytes]))
-  writeFileSync('dist/GoldLedger-'+name+'.zip',zipSync(entries))
-}
-mkdirSync('dist',{recursive:true})
-archive('iOS-development-source',{...common,...read([...tracked('ios'),'ios/App/App/GoldSessionPlugin.swift'])})
-const web=readdirSync('dist/web',{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>e.parentPath+'/'+e.name)
-archive('server',{...common,...read([...web,...tracked('server','tests'),'server/database.mjs','server/ledger.mjs','server/online.mjs',
-  'server/operators.html','server/operators.js','tests/online.test.cjs',
-  'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'])})
+import {existsSync,lstatSync,mkdirSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {archive,catalog,regularFile,root,sha,sources} from './online-source.mjs'
 
-writeFileSync('dist/使用说明.md',readFileSync('docs/online.md'))
-const artifacts=['iOS-development-source.zip','macOS-universal.zip','server.zip',
-  'Windows-amd64.exe','Windows-arm64.exe','Android-online-debug.apk','licenses.txt']
-const checksums=artifacts.map(name=>'GoldLedger-'+name).filter(name=>existsSync('dist/'+name))
-  .map(name=>createHash('sha256').update(readFileSync('dist/'+name)).digest('hex')+'  '+name)
-writeFileSync('dist/SHA256SUMS',checksums.join('\n')+'\n')
+process.chdir(root)
+if(process.env.GOLD_SERVICE_ORIGIN||process.env.GOLD_DESKTOP||process.env.GOLD_ONLINE)
+  throw Error('公开源码包必须从未预填服务地址和客户端类型的环境构建')
+if(existsSync('.git'))execFileSync(process.execPath,['scripts/privacy.mjs'],{stdio:'inherit'})
+const source=sources()
+mkdirSync('dist',{recursive:true})
+if(!lstatSync('dist').isDirectory())throw Error('请在项目的 dist 目录生成交付物')
+const stage=mkdtempSync(join(root,'dist','.source-'))
+try{
+  const folder=join(stage,'GoldLedgerOnline')
+  execFileSync(process.execPath,['native/apple/Scripts/prepare-ios.cjs',folder],{stdio:'inherit'})
+  if(process.platform==='darwin')
+    execFileSync(process.execPath,['native/apple/Tests/project.cjs',folder],{stdio:'inherit'})
+  const ios=new Map()
+  const project='GoldLedgerOnline.xcodeproj/'
+  const icons='Resources/Assets.xcassets/'
+  const iosFiles=['LICENSE','README.md','Resources/iOS.plist','Resources/PrivacyInfo.xcprivacy',
+    'Tests/UITests/LoginTests.swift',project+'project.pbxproj',project+'xcshareddata/xcschemes/GoldLedgerOnline.xcscheme',
+    icons+'Contents.json',icons+'AppIcon.appiconset/Contents.json',icons+'AppIcon.appiconset/AppIcon-512@2x.png',
+    ...catalog.files.filter(p=>p.startsWith('native/apple/Sources/')&&p.endsWith('.swift')).map(p=>p.slice(13))]
+  for(const path of iosFiles)ios.set(path,regularFile(folder,path))
+  const artifacts=new Map([
+    ['GoldLedger-server.zip',archive('GoldLedger',source)],
+    ['GoldLedger-iOS-development-source.zip',archive('GoldLedgerOnline',ios)],
+    ['使用说明.md',Buffer.from('# 黄金账户企业联网版 · '+catalog.version+'\n\n'+
+      '仅供隔离验收。核对交付来源与校验值后，将 GoldLedger-server.zip 解压到新目录。\n\n'+
+      '进入 GoldLedger，打开 docs/online.md 和 docs/online-acceptance.md。部署前阅读 docs/deployment.md。'+
+      '已有账本先看 docs/upgrade.md。独立 iOS 文件是源码工程，需用完整 Xcode 编译和检查。\n')]
+  ])
+  const checks=[...artifacts].map(([name,bytes])=>sha(bytes)+'  '+name).join('\n')+'\n'
+  artifacts.set('SHA256SUMS',Buffer.from(checks))
+  for(const [name,data] of artifacts)writeFileSync(join(stage,name),data,{flag:'wx'})
+  for(const name of artifacts.keys())renameSync(join(stage,name),join('dist',name))
+  console.log('已核对 '+source.size+' 个联网源文件和 '+ios.size+' 个独立 iOS 工程文件，版本 '+catalog.version)
+}finally{rmSync(stage,{recursive:true,force:true})}

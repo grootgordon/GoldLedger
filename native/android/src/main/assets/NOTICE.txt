@@ -1,0 +1,8 @@
+GoldLedger Android 联网版
+
+GoldLedger 遵循 GNU Affero General Public License 第 3 版（AGPL-3.0-only）。
+完整许可证见本包 assets/LICENSE-GoldLedger.txt。发布时请一并提供对应版本的完整源代码。
+
+AndroidX、Material Components for Android、Kotlin 标准库和 kotlinx.coroutines 遵循 Apache License 2.0。
+许可证见本包 META-INF/androidx/annotation/annotation/LICENSE.txt。
+第三方组件保留各自的版权与许可。
