@@ -127,3 +127,49 @@ test('验收程序必须与原生源码、版本、构建类型相符且没有�
     assert.throws(()=>verifyBuild(build,folder,name,files,data))
   }
 })
+
+test('解压后无 Git 和依赖也能复核交付文件，不读上级仓库，不代替提交检查',t=>{
+  const {spawnSync}=require('node:child_process')
+  const {dirname}=require('node:path')
+  const parent=mkdtempSync(join(tmpdir(),'gl-standalone-'))
+  t.after(()=>rmSync(parent,{recursive:true,force:true}))
+  const folder=join(parent,'GoldLedger')
+  const delivered=sources()
+  for(const [name,data] of delivered){
+    const path=join(folder,name)
+    mkdirSync(dirname(path),{recursive:true})
+    writeFileSync(path,data)
+  }
+  const marker='gh'+'p_'+'z'.repeat(30)
+  writeFileSync(join(parent,'outside.txt'),marker)
+  const run=(...args)=>{
+    const result=spawnSync(process.execPath,['scripts/privacy.mjs',...args],{
+      cwd:folder,encoding:'utf8',env:{PATH:'',SystemRoot:process.env.SystemRoot}})
+    const output=result.stdout+result.stderr
+    assert.ok(!output.includes(marker)&&!output.includes(parent)&&!output.includes('outside.txt'))
+    return {status:result.status,summary:output.includes('仅检查交付清单中的源码和说明')}
+  }
+  assert.deepEqual(run(),{status:0,summary:true})
+  assert.notEqual(run('README.md').status,0)
+  for(const file of ['README.md','docs/demo.md']){
+    writeFileSync(join(folder,file),marker)
+    assert.equal(run().status,1)
+    writeFileSync(join(folder,file),delivered.get(file))
+  }
+  const readme=join(folder,'README.md')
+  for(const invalid of ['  ',Buffer.concat([Buffer.from([0]),Buffer.from(marker)]),Buffer.from([0xfe,0xfd])]){
+    writeFileSync(readme,invalid)
+    assert.equal(run().status,2)
+  }
+  writeFileSync(readme,delivered.get('README.md'))
+  if(process.platform!=='win32'){
+    rmSync(readme)
+    symlinkSync('../outside.txt',readme)
+    assert.notEqual(run().status,0)
+    rmSync(readme)
+    writeFileSync(readme,delivered.get('README.md'))
+  }
+  assert.equal(run().status,0)
+  rmSync(join(folder,'docs/adr/frozen.sha256'))
+  assert.notEqual(run().status,0)
+})

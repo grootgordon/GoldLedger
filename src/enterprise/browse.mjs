@@ -120,6 +120,12 @@ export function journal(ctx,defaults={}){
     actions(submit('查找'),button('清空筛选',clear),!ctx.reconciling&&button('进销存汇总',()=>report(ctx))))),progress,list)
   const page={title:ctx.reconciling?'核对上一笔':'流水',tab:1,node,update,
     loading:()=>{loading=null;progress.replaceChildren()},
+    snapshotChanged:()=>{
+      // The foreground sync will fetch the new book and rerun this filter.
+      // Never use the previous page's cursor to start a new snapshot.
+      cursors=[undefined]
+      progress.replaceChildren(note('账本有更新，正在按原条件查找。'))
+    },
     resume:()=>{
       if(page.version!==ctx.book.revision)update()
       else if(loading)load(loading,true)

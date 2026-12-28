@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {lstatSync,readFileSync,realpathSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {zipSync} from 'fflate'
+import {createRequire} from 'node:module'
 
 export const catalog=JSON.parse(readFileSync(new URL('./online-source.json',import.meta.url),'utf8'))
 export const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)))
@@ -68,5 +68,6 @@ export function archive(top,files){
       level:6,os:3,attrs:mode*65536,mtime:new Date(2000,0,1)
     }]
   }
-  return zipSync(entries)
+  // Source validation works in a fresh extraction, before installing packages.
+  return createRequire(import.meta.url)('fflate').zipSync(entries)
 }

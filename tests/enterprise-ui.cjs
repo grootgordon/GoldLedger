@@ -795,3 +795,61 @@ test('小屏审核先看余料和原单余款，刷新后只允许处理仍可�
   const latest=await lab.api('ledger/summary',owner.token)
   assert.deepEqual([latest.balances[0],latest.dueIn,latest.entries],[1600,1000,1])
 }))
+
+test('查找期间另一端记账，旧查询不拼接，保留关键字自动显示新原单',async t=>scenario(t,async({lab,screen,step})=>{
+  const owner=await lab.account()
+  const writer=await lab.grant(owner.token,'试记乙','editor')
+  await lab.setup(owner.token)
+  const day=new Date(Date.now()+28800000).toISOString().slice(0,10)
+  const input={action:'create',d:day,t:2,a:0,b:0,w:250,scope:{names:['本店库存','本店库存'],mode:'direct'}}
+  await lab.save(owner.token,undefined,{...input,note:'原来的存入'})
+  const page=await screen(375,720)
+  await click(page,'大字')
+  await login(page,owner)
+  await click(page,'流水')
+  await label(page,'本页 1 笔')
+  const keyword='当日补存'
+  const updating='账本有更新，正在按原条件查找。'
+  // Hold only foreground polling until the actual stale search has been observed.
+  const sync=Promise.withResolvers()
+  await page.route('**/api/revision',async route=>{
+    await sync.promise
+    await route.continue()
+  })
+  step('检索请求在途时提交另一笔业务')
+  let arrived=false,order
+  const responses=[]
+  page.on('response',r=>{if(r.url().endsWith('/api/search'))responses.push(r.status())})
+  await page.route('**/api/search',async route=>{
+    if(!arrived&&route.request().postDataJSON().q===keyword){
+      arrived=true
+      try{
+        order=(await lab.save(writer,undefined,{...input,w:750,note:keyword})).row
+      }catch{return route.abort()}
+    }
+    await route.continue()
+  })
+  try{
+    await enter(page,'search',keyword)
+    await click(page,'查找')
+    await wait(page,updating)
+    assert.deepEqual(responses,[409])
+    assert.equal(await page.locator('[name=search]').inputValue(),keyword)
+    await fit(page)
+  }finally{sync.resolve()}
+  step('不重新输入也能显示新查到的单据')
+  await page.locator('.entry').filter({hasText:'0.750 克'}).waitFor()
+  assert.ok(arrived&&order)
+  assert.deepEqual(responses,[409,200])
+  assert.equal(await page.locator('[name=search]').inputValue(),keyword)
+  assert.equal(await page.locator('.entry').count(),1)
+  assert.ok((await page.locator('.entry').innerText()).includes(order.id))
+  assert.ok(!await page.getByRole('button',{name:'核对最新账本',exact:true}).isVisible())
+  assert.ok(!await page.getByText(updating,{exact:true}).isVisible())
+  await fit(page)
+  step('清除筛选后两笔都能查询')
+  await click(page,'清空筛选')
+  await label(page,'本页 2 笔')
+  await click(page,'首页')
+  await wait(page,'3.000 克')
+}))

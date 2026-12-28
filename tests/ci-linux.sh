@@ -125,6 +125,7 @@ step '告警规则' npm run test:alerts
 step '解压' unzip -q dist/GoldLedger-server.zip -d "$scratch"
 first="$PWD/dist/GoldLedger-server.zip"
 cd "$scratch/GoldLedger"
+step '解压目录独立隐私检查' npm run privacy
 step '独立安装' npm ci --prefer-offline --no-audit --no-fund
 step '独立重建' npm run package:online
 step '源码包逐字节比对' cmp "$first" dist/GoldLedger-server.zip

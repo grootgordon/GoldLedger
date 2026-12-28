@@ -271,6 +271,7 @@ class Ledger{
     const serial=page.serial=(page.serial??0)+1
     const b=this.book
     const live=()=>this.current&&this.page===page&&serial===page.serial&&(independent||this.book.revision===b.revision)
+    let changed=false
     try{
       const result=await read(b)
       if(live()){
@@ -278,9 +279,14 @@ class Ledger{
         page.version=b.revision
       }
     }catch(e){
-      if(live())this.problem(e)
+      if(!live())return
+      if(e?.status===409&&!e.issue&&!this.api.pending&&page.snapshotChanged)changed=true
+      else this.problem(e)
     }finally{
-      if(live())page.loading?.(false)
+      if(live()){
+        page.loading?.(false)
+        if(changed)page.snapshotChanged()
+      }
     }
   }
   expire(){

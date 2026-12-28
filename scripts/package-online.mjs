@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {existsSync,lstatSync,mkdirSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {lstatSync,mkdirSync,mkdtempSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {archive,catalog,regularFile,root,sha,sources} from './online-source.mjs'
@@ -37,7 +37,7 @@ export function deliverables(source){
 
 if(import.meta.main){
   process.chdir(root)
-  if(existsSync('.git'))execFileSync(process.execPath,['scripts/privacy.mjs'],{stdio:'inherit'})
+  execFileSync(process.execPath,['scripts/privacy.mjs'],{stdio:'inherit'})
   const source=sources()
   mkdirSync('dist',{recursive:true})
   if(!lstatSync('dist').isDirectory())throw Error('请在项目的 dist 目录生成交付物')
